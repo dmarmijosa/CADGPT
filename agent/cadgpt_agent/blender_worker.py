@@ -94,6 +94,37 @@ def _open_or_new(doc_dir: Path | None, data: dict[str, Any] | None = None, is_cr
         _clear_scene()
 
 
+def _compute_world_normal(
+    p1: tuple[float, float, float],
+    p2: tuple[float, float, float],
+    p3: tuple[float, float, float],
+    fallback: tuple[float, float, float],
+) -> tuple[float, float, float]:
+    """Compute a unit face normal from world-space triangle vertices, falling back if degenerate."""
+    ux, uy, uz = p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]
+    vx, vy, vz = p3[0] - p1[0], p3[1] - p1[1], p3[2] - p1[2]
+    nx = uy * vz - uz * vy
+    ny = uz * vx - ux * vz
+    nz = ux * vy - uy * vx
+    length = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if length <= 1e-12 or not math.isfinite(length):
+        return fallback
+    return (nx / length, ny / length, nz / length)
+
+
+def _apply_smooth_shading_to_mesh(mesh_data: Any, smooth_shading: bool) -> None:
+    """Apply smooth shading to all faces of a Blender mesh datablock via BMesh."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(mesh_data)
+    if smooth_shading:
+        for f in bm.faces:
+            f.smooth = True
+    bm.to_mesh(mesh_data)
+    bm.free()
+    mesh_data.update()
+
+
 def _write_bmesh_binary_stl(filepath: Path | str, apply_modifiers: bool = True) -> None:
     """Writes an exact binary STL conforming to FileSize = 84 + (50 * N)."""
     import bpy
@@ -119,7 +150,7 @@ def _write_bmesh_binary_stl(filepath: Path | str, apply_modifiers: bool = True) 
 
         for face in bm.faces:
             n = face.normal
-            norm = (float(n.x), float(n.y), float(n.z))
+            fallback_norm = (float(n.x), float(n.y), float(n.z))
             if matrix:
                 v1 = matrix @ face.verts[0].co
                 v2 = matrix @ face.verts[1].co
@@ -129,12 +160,11 @@ def _write_bmesh_binary_stl(filepath: Path | str, apply_modifiers: bool = True) 
                 v2 = face.verts[1].co
                 v3 = face.verts[2].co
 
-            t_verts = (
-                (float(v1.x), float(v1.y), float(v1.z)),
-                (float(v2.x), float(v2.y), float(v2.z)),
-                (float(v3.x), float(v3.y), float(v3.z)),
-            )
-            triangles.append((norm, t_verts))
+            p1 = (float(v1.x), float(v1.y), float(v1.z))
+            p2 = (float(v2.x), float(v2.y), float(v2.z))
+            p3 = (float(v3.x), float(v3.y), float(v3.z))
+            norm = _compute_world_normal(p1, p2, p3, fallback_norm) if matrix else fallback_norm
+            triangles.append((norm, (p1, p2, p3)))
 
         bm.free()
         if hasattr(eval_obj, "to_mesh") and hasattr(eval_obj, "to_mesh_clear"):
@@ -209,7 +239,7 @@ def create_blender_mesh(data: dict[str, Any], doc_dir: Path | None, job_dir: Pat
 
     subdivisions = data.get("subdivisions", 0)
     if subdivisions is not None:
-        if not isinstance(subdivisions, int) or not (0 <= subdivisions <= 4):
+        if isinstance(subdivisions, bool) or not isinstance(subdivisions, int) or not (0 <= subdivisions <= 4):
             raise ValueError("subdivisions must be an integer between 0 and 4")
     else:
         subdivisions = 0
@@ -255,34 +285,16 @@ def create_blender_mesh(data: dict[str, Any], doc_dir: Path | None, job_dir: Pat
         bm.to_mesh(mesh)
         bm.free()
         mesh.update()
-    elif primitive_type == "monkey":
-        bpy.ops.mesh.primitive_monkey_add()
+    elif primitive_type in ("monkey", "torus"):
+        if primitive_type == "monkey":
+            bpy.ops.mesh.primitive_monkey_add()
+        else:
+            bpy.ops.mesh.primitive_torus_add()
         obj = bpy.context.active_object
         obj.name = name
         if hasattr(obj, "data") and obj.data:
             obj.data.name = name
-            bm = bmesh.new()
-            bm.from_mesh(obj.data)
-            if smooth_shading:
-                for f in bm.faces:
-                    f.smooth = True
-            bm.to_mesh(obj.data)
-            bm.free()
-            obj.data.update()
-    elif primitive_type == "torus":
-        bpy.ops.mesh.primitive_torus_add()
-        obj = bpy.context.active_object
-        obj.name = name
-        if hasattr(obj, "data") and obj.data:
-            obj.data.name = name
-            bm = bmesh.new()
-            bm.from_mesh(obj.data)
-            if smooth_shading:
-                for f in bm.faces:
-                    f.smooth = True
-            bm.to_mesh(obj.data)
-            bm.free()
-            obj.data.update()
+            _apply_smooth_shading_to_mesh(obj.data, smooth_shading)
 
     if obj is None:
         raise RuntimeError(f"Failed to create primitive '{primitive_type}'")
@@ -308,7 +320,7 @@ def extrude_subdivide_mesh(data: dict[str, Any], doc_dir: Path | None, job_dir: 
     extrude_distance = _bounded(data.get("extrude_distance"), "extrude_distance", -10000.0, 10000.0)
 
     subdivision_levels = data.get("subdivision_levels", 1)
-    if not isinstance(subdivision_levels, int) or not (1 <= subdivision_levels <= 5):
+    if isinstance(subdivision_levels, bool) or not isinstance(subdivision_levels, int) or not (1 <= subdivision_levels <= 5):
         raise ValueError("subdivision_levels must be an integer between 1 and 5")
 
     crease_edges = data.get("crease_edges")
@@ -439,6 +451,8 @@ def boolean_blender_mesh(data: dict[str, Any], doc_dir: Path | None, job_dir: Pa
     _check_confirmed(data)
     target_object = _object_name(data.get("target_object") or "", "target_object")
     tool_object = _object_name(data.get("tool_object") or "", "tool_object")
+    if target_object == tool_object:
+        raise ValueError("target_object and tool_object must refer to different objects")
 
     operation = data.get("operation")
     if operation not in BOOLEAN_OPERATIONS:

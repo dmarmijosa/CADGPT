@@ -11,6 +11,7 @@ import struct
 import urllib.error
 import urllib.request
 
+from .http_client import NoRedirect
 from .integrity import validate_binary_stl
 
 # Mirrors the server-side caps in `apps/api/src/mesh.ts` so a mesh the server
@@ -19,13 +20,6 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MiB per file
 STL_HEADER_BYTES = 84  # 80-byte header + 4-byte little-endian facet count
 STL_FACET_BYTES = 50
 CHUNK_SIZE = 65536
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Refuse redirects so the device credential cannot be forwarded to another origin."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
 
 
 def _sha256_and_size(path):

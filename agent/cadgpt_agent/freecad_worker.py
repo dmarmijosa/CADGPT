@@ -235,6 +235,46 @@ def _resolve_font(font_param=None):
     raise ValueError("No valid TrueType or OpenType font found on host system.")
 
 
+def _polygon_area_2d(pts):
+    """Return signed 2D polygon area using the shoelace formula."""
+    n = len(pts)
+    if n < 3:
+        return 0.0
+    area = 0.0
+    for i in range(n):
+        j = (i + 1) % n
+        area += pts[i][0] * pts[j][1] - pts[j][0] * pts[i][1]
+    return area / 2.0
+
+
+def _clean_2d_loop(points, field_name):
+    """Strip consecutive duplicate 2D vertices and verify non-degenerate area."""
+    cleaned = []
+    for pt in points:
+        if not cleaned or pt != cleaned[-1]:
+            cleaned.append(pt)
+    if len(cleaned) > 1 and cleaned[0] == cleaned[-1]:
+        cleaned.pop()
+    if len(cleaned) < 3:
+        raise ValueError(f"{field_name} must contain at least 3 distinct vertices")
+    if abs(_polygon_area_2d(cleaned)) <= 1e-9:
+        raise ValueError(f"{field_name} is degenerate (zero area or collinear vertices)")
+    return cleaned
+
+
+def _clean_3d_loop(points, field_name):
+    """Strip consecutive duplicate 3D vertices and verify at least 3 distinct points."""
+    cleaned = []
+    for pt in points:
+        if not cleaned or pt != cleaned[-1]:
+            cleaned.append(pt)
+    if len(cleaned) > 1 and cleaned[0] == cleaned[-1]:
+        cleaned.pop()
+    if len(cleaned) < 3:
+        raise ValueError(f"{field_name} must contain at least 3 distinct 3D points")
+    return cleaned
+
+
 def _extrude_polygon(data, doc_dir):
     raw_points = data.get("points")
     if not isinstance(raw_points, list) or len(raw_points) < 3 or len(raw_points) > 100:
@@ -246,6 +286,7 @@ def _extrude_polygon(data, doc_dir):
         u = _coord(pt[0], f"points[{i}][0]")
         v = _coord(pt[1], f"points[{i}][1]")
         points.append((u, v))
+    points = _clean_2d_loop(points, "points")
 
     raw_holes = data.get("holes")
     parsed_holes = []
@@ -262,7 +303,7 @@ def _extrude_polygon(data, doc_dir):
                 hu = _coord(pt[0], f"holes[{h_idx}][{pt_idx}][0]")
                 hv = _coord(pt[1], f"holes[{h_idx}][{pt_idx}][1]")
                 hole_pts.append((hu, hv))
-            parsed_holes.append(hole_pts)
+            parsed_holes.append(_clean_2d_loop(hole_pts, f"holes[{h_idx}]"))
 
     depth = _mm(data.get("depth"), "depth")
     plane = data.get("plane", "XY")
@@ -469,17 +510,29 @@ def _scale_object(data, doc_dir):
     return document
 
 
-def _fillet(data, doc_dir):
+def _validate_edge_indices(edge_indices):
+    """Validate optional 1-based positive integer edge indices and deduplicate preserving order."""
+    if edge_indices is None:
+        return None
+    if not isinstance(edge_indices, list) or any(
+        isinstance(x, bool) or not isinstance(x, int) or x <= 0 for x in edge_indices
+    ):
+        raise ValueError("edge_indices must be a list of 1-based positive integers")
+    return list(dict.fromkeys(edge_indices))
+
+
+def _apply_edge_operation(data, doc_dir, param_name, method_name):
+    """Shared implementation for fillet and chamfer edge modifications."""
     name = _object_name(data.get("object"), "object")
-    radius = _mm(data.get("radius"), "radius")
-    edge_indices = data.get("edge_indices")
-    if edge_indices is not None:
-        if not isinstance(edge_indices, list) or any(isinstance(x, bool) or not isinstance(x, int) or x <= 0 for x in edge_indices):
-            raise ValueError("edge_indices must be a list of 1-based positive integers")
+    size = _mm(data.get(param_name), param_name)
+    edge_indices = _validate_edge_indices(data.get("edge_indices"))
+
     document = _open_document(doc_dir, data)
     obj = _get_object(document, name)
     edges = obj.Shape.Edges
     num_edges = len(edges)
+    if num_edges == 0:
+        raise ValueError(f"Object '{name}' has no edges to modify")
     if edge_indices:
         for idx in edge_indices:
             if not (1 <= idx <= num_edges):
@@ -487,46 +540,25 @@ def _fillet(data, doc_dir):
         selected_edges = [edges[idx - 1] for idx in edge_indices]
     else:
         selected_edges = edges
+
     import Part
-    if hasattr(obj.Shape, "makeFillet"):
-        new_shape = obj.Shape.makeFillet(radius, selected_edges)
-    elif hasattr(Part, "makeFillet"):
-        new_shape = Part.makeFillet(obj.Shape, radius, selected_edges)
+    if hasattr(obj.Shape, method_name):
+        new_shape = getattr(obj.Shape, method_name)(size, selected_edges)
+    elif hasattr(Part, method_name):
+        new_shape = getattr(Part, method_name)(obj.Shape, size, selected_edges)
     else:
-        new_shape = obj.Shape.makeFillet(radius, selected_edges)
+        new_shape = getattr(obj.Shape, method_name)(size, selected_edges)
     obj.Shape = new_shape
     document.recompute()
     return document
+
+
+def _fillet(data, doc_dir):
+    return _apply_edge_operation(data, doc_dir, "radius", "makeFillet")
 
 
 def _chamfer(data, doc_dir):
-    name = _object_name(data.get("object"), "object")
-    distance = _mm(data.get("distance"), "distance")
-    edge_indices = data.get("edge_indices")
-    if edge_indices is not None:
-        if not isinstance(edge_indices, list) or any(isinstance(x, bool) or not isinstance(x, int) or x <= 0 for x in edge_indices):
-            raise ValueError("edge_indices must be a list of 1-based positive integers")
-    document = _open_document(doc_dir, data)
-    obj = _get_object(document, name)
-    edges = obj.Shape.Edges
-    num_edges = len(edges)
-    if edge_indices:
-        for idx in edge_indices:
-            if not (1 <= idx <= num_edges):
-                raise ValueError(f"edge index {idx} out of range [1, {num_edges}]")
-        selected_edges = [edges[idx - 1] for idx in edge_indices]
-    else:
-        selected_edges = edges
-    import Part
-    if hasattr(obj.Shape, "makeChamfer"):
-        new_shape = obj.Shape.makeChamfer(distance, selected_edges)
-    elif hasattr(Part, "makeChamfer"):
-        new_shape = Part.makeChamfer(obj.Shape, distance, selected_edges)
-    else:
-        new_shape = obj.Shape.makeChamfer(distance, selected_edges)
-    obj.Shape = new_shape
-    document.recompute()
-    return document
+    return _apply_edge_operation(data, doc_dir, "distance", "makeChamfer")
 
 
 def _loft(data, doc_dir):
@@ -545,7 +577,7 @@ def _loft(data, doc_dir):
             py = _coord(pt[1], f"sections[{i}][{j}][1]")
             pz = _coord(pt[2], f"sections[{i}][{j}][2]")
             sec_points.append((px, py, pz))
-        sections.append(sec_points)
+        sections.append(_clean_3d_loop(sec_points, f"sections[{i}]"))
     solid = bool(data.get("solid", True))
     ruled = bool(data.get("ruled", False))
     x, y, z = _position(data)
