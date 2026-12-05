@@ -10,24 +10,21 @@ import {
   utimes,
   writeFile,
 } from 'node:fs/promises';
-import { basename, dirname, extname, join, relative, resolve } from 'node:path';
-import { DomainError, isPathContained, isValidPathShape } from './store.js';
-import { validateBinaryStlBuffer, validateBlend, validateDwg, validateFcstd } from './integrity.js';
+import { basename, dirname, extname, relative, resolve } from 'node:path';
+import { z } from 'zod';
+import { DomainError } from './domain/errors.js';
+import { isPathContained, isValidPathShape } from './domain/paths.js';
+import { CAD_KINDS, type CadKind } from './domain/schemas.js';
+import { formatZodError } from './http.js';
+import { validateCadFormat } from './integrity.js';
 
-export type StandardCategory = 'cad' | 'meshes' | 'exports' | 'renders' | 'references';
+export const STANDARD_DIRECTORIES = ['cad', 'meshes', 'exports', 'renders', 'references'] as const;
+export type StandardCategory = (typeof STANDARD_DIRECTORIES)[number];
 
-export const STANDARD_DIRECTORIES: readonly StandardCategory[] = [
-  'cad',
-  'meshes',
-  'exports',
-  'renders',
-  'references',
-] as const;
+export const VALID_ENGINES = CAD_KINDS;
+export type ValidEngine = CadKind;
 
-export const VALID_ENGINES = ['FreeCAD', 'AutoCAD', 'Civil3D', 'Blender', 'SolidWorks'] as const;
-export type ValidEngine = (typeof VALID_ENGINES)[number];
-
-const CAD_EXTENSIONS = new Set(['.fcstd', '.blend', '.dwg']);
+const INTEGRITY_CHECKED_EXTENSIONS = new Set(['stl', 'dwg', 'fcstd', 'blend']);
 const MESH_EXTENSIONS = new Set(['.stl', '.glb', '.gltf']);
 const EXPORT_EXTENSIONS = new Set(['.step', '.stp', '.iges', '.igs', '.dxf', '.obj']);
 const DOC_EXTENSIONS = new Set(['.pdf', '.txt', '.md', '.doc', '.docx']);
@@ -66,26 +63,30 @@ const REFERENCE_KEYWORDS = [
   'drawing',
 ];
 
-export interface ProjectAsset {
-  relativePath: string;
-  category: StandardCategory;
-  size: number;
-  sha256: string;
-  lastModified: number;
-  magicVerified: boolean;
-  integrityVerified: boolean;
-  facetCount?: number;
-}
+export const projectAssetSchema = z.object({
+  relativePath: z.string().min(1),
+  category: z.enum(STANDARD_DIRECTORIES),
+  size: z.number().int().nonnegative(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/i),
+  lastModified: z.number().finite(),
+  magicVerified: z.boolean(),
+  integrityVerified: z.boolean(),
+  facetCount: z.number().int().nonnegative().optional(),
+});
 
-export interface ProjectManifest {
-  projectId: string;
-  name: string;
-  primaryEngine: ValidEngine;
-  createdAt: string;
-  updatedAt: string;
-  version: string;
-  inventory: ProjectAsset[];
-}
+export type ProjectAsset = z.infer<typeof projectAssetSchema>;
+
+export const projectManifestSchema = z.object({
+  projectId: z.string().min(1),
+  name: z.string().min(1),
+  primaryEngine: z.enum(VALID_ENGINES),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+  version: z.string().min(1),
+  inventory: z.array(projectAssetSchema),
+});
+
+export type ProjectManifest = z.infer<typeof projectManifestSchema>;
 
 export interface ReorganizationPlanItem {
   source: string;
@@ -211,40 +212,15 @@ export async function indexAsset(projectDir: string, relPath: string): Promise<P
 
   let magicVerified = true;
   let integrityVerified = true;
-  let facetCount: number | undefined = undefined;
+  let facetCount: number | undefined;
 
   const ext = extname(absPath).toLowerCase().replace(/^\./, '');
-  if (ext === 'stl') {
+  if (INTEGRITY_CHECKED_EXTENSIONS.has(ext)) {
     try {
-      const res = validateBinaryStlBuffer(buf);
-      facetCount = res.facetCount;
-      magicVerified = true;
-      integrityVerified = true;
-    } catch {
-      magicVerified = false;
-      integrityVerified = false;
-    }
-  } else if (ext === 'dwg') {
-    try {
-      validateDwg(buf);
-      magicVerified = true;
-      integrityVerified = true;
-    } catch {
-      magicVerified = false;
-      integrityVerified = false;
-    }
-  } else if (ext === 'fcstd') {
-    try {
-      validateFcstd(buf);
-      magicVerified = true;
-      integrityVerified = true;
-    } catch {
-      magicVerified = false;
-      integrityVerified = false;
-    }
-  } else if (ext === 'blend') {
-    try {
-      validateBlend(buf);
+      const check = validateCadFormat(buf, ext);
+      if (check.facetCount !== undefined) {
+        facetCount = check.facetCount;
+      }
       magicVerified = true;
       integrityVerified = true;
     } catch {
@@ -273,40 +249,24 @@ export async function loadProjectManifest(projectDir: string): Promise<ProjectMa
   let raw: string;
   try {
     raw = await readFile(manifestPath, 'utf8');
-  } catch (e: any) {
-    if (e.code === 'ENOENT') {
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') {
       throw new DomainError(404, 'Manifest project.json not found.');
     }
     throw e;
   }
-  let parsed: any;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     throw new DomainError(400, 'Corrupt project.json manifest.');
   }
 
-  const required = [
-    'projectId',
-    'name',
-    'primaryEngine',
-    'createdAt',
-    'updatedAt',
-    'version',
-    'inventory',
-  ];
-  for (const field of required) {
-    if (parsed[field] === undefined) {
-      throw new DomainError(400, `Invalid manifest: missing required field '${field}'.`);
-    }
+  const result = projectManifestSchema.safeParse(parsed);
+  if (!result.success) {
+    throw new DomainError(400, `Invalid manifest: ${formatZodError(result.error)}`);
   }
-  if (!VALID_ENGINES.includes(parsed.primaryEngine)) {
-    throw new DomainError(400, `Invalid primaryEngine: ${parsed.primaryEngine}`);
-  }
-  if (!Array.isArray(parsed.inventory)) {
-    throw new DomainError(400, 'Invalid manifest: inventory must be an array.');
-  }
-  return parsed as ProjectManifest;
+  return result.data;
 }
 
 export async function saveProjectManifest(
@@ -448,7 +408,6 @@ export async function auditProjectStructure(projectDir: string): Promise<AuditRe
     const parts = rel.split('/').filter(Boolean);
 
     if (parts.length === 1) {
-      // Root file
       const category = categorizeFile(rel);
       const dest = `${category}/${bName}`;
       const reason = getRelocationReason(category);
@@ -462,7 +421,6 @@ export async function auditProjectStructure(projectDir: string): Promise<AuditRe
     } else {
       const topDir = parts[0];
       if (!STANDARD_DIRECTORIES.includes(topDir as StandardCategory)) {
-        // Outside standard folders
         const category = categorizeFile(rel);
         const dest = `${category}/${bName}`;
         const reason = getRelocationReason(category);
@@ -474,7 +432,6 @@ export async function auditProjectStructure(projectDir: string): Promise<AuditRe
           reason,
         });
       } else {
-        // Inside standard folder: check if category matches
         const expectedCat = categorizeFile(bName);
         if (expectedCat !== topDir) {
           const dest = `${expectedCat}/${bName}`;

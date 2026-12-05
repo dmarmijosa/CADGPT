@@ -1,15 +1,14 @@
-import { Router, type Request, type Response, type NextFunction } from 'express';
-import { Store } from './store.js';
+import { Router, type Request, type Response } from 'express';
+import { wrap, type AuthFn } from './http.js';
+import type { Store } from './store.js';
 
 export interface AccountRouterOptions {
   dataDir: string;
   /** Injected authenticator enforcing Bearer JWT validation and scope */
-  auth: (header: string | undefined, scope?: string) => Promise<string>;
+  auth: AuthFn;
   /** Keycloak admin client or stub for user identity deletion */
   keycloak: { deleteUser(userId: string): Promise<void> };
 }
-
-import { wrap } from './http.js';
 
 export function accountRouter(store: Store, opts: AccountRouterOptions): Router {
   const router = Router();

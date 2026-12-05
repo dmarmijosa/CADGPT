@@ -1,16 +1,16 @@
-import { Router, type Request, type Response, type NextFunction } from 'express';
+import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import { Store, isValidPathShape } from './store.js';
+import { isValidPathShape } from './domain/paths.js';
+import { wrap, type AuthFn } from './http.js';
+import type { Store } from './store.js';
 
 export { isValidPathShape };
 
 export interface RootsRouterOptions {
   /** Injected so tests never need a real JWKS server — main.ts passes the real `auth`. */
-  auth: (header: string | undefined, scope?: string) => Promise<string>;
+  auth: AuthFn;
 }
-
-import { wrap } from './http.js';
 
 export const rootPathSchema = z.string().min(1).max(1024).refine(isValidPathShape, {
   message: 'Path must be an absolute POSIX, Windows, or UNC path without .. or NUL bytes',

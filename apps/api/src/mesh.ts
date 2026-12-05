@@ -1,34 +1,25 @@
-import { Router, type Request, type Response, type NextFunction } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { readFile, rename, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { z } from 'zod';
-import { Store, DomainError } from './store.js';
-import { validateBinaryStlBuffer } from './integrity.js';
+import { DomainError } from './domain/errors.js';
+import { extractDeviceToken, wrap, type AuthFn } from './http.js';
+import { STL_FACET_BYTES, STL_HEADER_BYTES, validateBinaryStlBuffer } from './integrity.js';
+import type { Store } from './store.js';
 
 // mesh-preview-upload "Size Cap and Per-Device Quota"; design.md "Mesh Upload / Serve".
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MiB per file
 const DEVICE_QUOTA_BYTES = 500 * 1024 * 1024; // 500 MiB per device, summed over meshes.size
 const RETAIN_PER_DOCUMENT = 5; // keep the newest 5 meshes per document, unlink the rest
-const STL_HEADER_BYTES = 84; // 80-byte header + 4-byte little-endian facet count
-const STL_FACET_BYTES = 50;
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
 
 export interface MeshRouterOptions {
   dataDir: string;
   /** Injected so tests never need a real JWKS server — main.ts passes the real `auth`. */
-  auth: (header: string | undefined, scope?: string) => Promise<string>;
-}
-
-import { wrap } from './http.js';
-
-/** Same device-credential bearer scheme as `/api/agent/poll` and `/api/agent/results/:id`. */
-function deviceToken(req: Request): string {
-  const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer ')) throw new DomainError(401, 'Device credential required.');
-  return header.slice(7);
+  auth: AuthFn;
 }
 
 // Job-bound naming only: the stored path never derives from a client header
@@ -69,7 +60,7 @@ async function enforceRetention(store: Store, dataDir: string, documentId: strin
 
 async function uploadMesh(req: Request, res: Response, store: Store, dataDir: string) {
   const jobId = z.uuid().parse(req.params.id);
-  const token = deviceToken(req);
+  const token = extractDeviceToken(req);
   const { deviceId, documentId } = store.jobForMeshUpload(token, jobId);
   if (req.headers['content-type'] !== 'application/octet-stream')
     throw new DomainError(415, 'Content-Type must be application/octet-stream.');
@@ -162,7 +153,7 @@ export function meshRouter(store: Store, opts: MeshRouterOptions): Router {
       res.json(
         store.listDocuments(owner).map((d) => ({
           ...d,
-          hasMesh: store.latestMeshForDocument(d.id as string) !== undefined,
+          hasMesh: store.latestMeshForDocument(d.id) !== undefined,
         })),
       );
     }),
