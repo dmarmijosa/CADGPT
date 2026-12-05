@@ -149,9 +149,41 @@ describe('DesignsPage create-box panel', () => {
     });
     const fixture = TestBed.createComponent(DesignsPage);
     fixture.detectChanges();
+    fixture.componentInstance.model.set({
+      deviceId: 'dev-1',
+      cadId: 'cad-1',
+      length: 10,
+      width: 10,
+      height: 10,
+      confirmed: true,
+    });
     await fixture.componentInstance.createBox();
 
     expect(fixture.componentInstance.error()).toBe('No online FreeCAD on that device.');
     expect(refreshAll).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid box payloads client-side with Zod before calling ApiClient', async () => {
+    const createBoxJob = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: WorkspaceStore,
+          useValue: {
+            designs: fakeResource(designs),
+            onlineDevices: () => [],
+            refreshAll: vi.fn(),
+          },
+        },
+        { provide: ApiClient, useValue: { createBoxJob } },
+        provideRouter([]),
+      ],
+    });
+    const fixture = TestBed.createComponent(DesignsPage);
+    fixture.detectChanges();
+    await fixture.componentInstance.createBox();
+
+    expect(createBoxJob).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.error()).toContain('Select a linked device');
   });
 });

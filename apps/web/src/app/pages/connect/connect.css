@@ -1,0 +1,191 @@
+/* Connect onboarding page layout and technical guide cards. */
+
+.api-key-guide-panel {
+  border-left: 3px solid var(--color-primary);
+}
+
+.guide-steps {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+}
+
+.guide-steps li {
+  margin-bottom: var(--space-3);
+  line-height: 1.6;
+}
+
+.os-guides {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+.engines-section .os-guides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-5);
+}
+
+.os-guide {
+  background: var(--color-surface-variant);
+  border: 1px solid var(--color-outline-hairline);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+}
+
+.os-guide-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.os-guide-header h2,
+.os-guide-header h3 {
+  margin: 0;
+}
+
+.os-guide-header h3 {
+  font-size: 1.05rem;
+}
+
+.engine-card-actions {
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.command-snippets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.command-snippet-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pkg-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.auto-service-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  margin-top: var(--space-4);
+  box-shadow:
+    0 0 0 1px var(--color-primary-wash),
+    var(--shadow-sm);
+}
+
+.auto-service-card .status {
+  background: var(--color-primary-wash);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.manual-services-lead {
+  margin-top: var(--space-6);
+  margin-bottom: var(--space-2);
+}
+
+.manual-services-lead h4 {
+  margin: 0 0 var(--space-1);
+  font-size: 1rem;
+}
+
+.mcp-paths-table {
+  margin-top: var(--space-4);
+}
+
+.mcp-paths-table td:first-child {
+  width: 25%;
+  white-space: nowrap;
+}
+
+.quick-commands-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.quick-command-card {
+  background: var(--color-surface-variant);
+  border: 1px solid var(--color-outline-hairline);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.quick-cmd-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.quick-cmd-header strong {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  color: var(--color-primary);
+}
+
+.quick-cmd-header .hint {
+  font-size: 0.82rem;
+  color: var(--color-ink-muted);
+}
+
+.cli-reference-section h2 {
+  margin-bottom: var(--space-2);
+}
+
+.cli-table {
+  margin-top: var(--space-4);
+  margin-bottom: 0;
+}
+
+.cli-table td:first-child {
+  width: 32%;
+  white-space: nowrap;
+}
+
+.cli-table code {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--color-primary);
+  background: var(--color-primary-wash);
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-outline-hairline);
+  white-space: nowrap;
+}
+
+.resource-url-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.device-status-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.device-status-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}

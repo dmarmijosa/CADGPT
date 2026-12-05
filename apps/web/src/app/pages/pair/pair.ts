@@ -1,8 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormField, form, maxLength } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { ApiService } from '../../core/api/api.service';
+import { ApiClient } from '../../core/api/api-client';
+import { pairingCodeSchema } from '../../core/api/schemas';
 import { TranslatePipe } from '../../core/i18n';
+import { formatErrorMessage } from '../../core/utils/format';
 
 /** Pairing-code approval (guarded — requires a signed-in owner). */
 @Component({
@@ -11,7 +13,7 @@ import { TranslatePipe } from '../../core/i18n';
   templateUrl: './pair.html',
 })
 export class PairPage {
-  private readonly api = inject(ApiService);
+  private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
 
   readonly busy = signal(false);
@@ -20,18 +22,19 @@ export class PairPage {
   readonly fields = form(this.model, (p) => maxLength(p.code, 12));
 
   async approve(): Promise<void> {
+    const parsed = pairingCodeSchema.safeParse(this.model().code);
+    if (!parsed.success) {
+      this.error.set(parsed.error.issues[0]?.message ?? 'Invalid pairing code.');
+      return;
+    }
+
     this.busy.set(true);
     this.error.set('');
     try {
-      // `/api/pairings/approve` currently returns only `{ approved: true }`
-      // (no device id), so this always navigates to plain `/connect` — if a
-      // future response carries `deviceId`, pass it as `?device=<id>` here.
-      await this.api.request('/api/pairings/approve', 'POST', {
-        userCode: this.model().code.trim(),
-      });
+      await this.api.approvePairing(parsed.data);
       await this.router.navigateByUrl('/connect');
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'Could not connect. Try again.');
+      this.error.set(formatErrorMessage(e));
     } finally {
       this.busy.set(false);
     }

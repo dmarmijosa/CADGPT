@@ -1,0 +1,105 @@
+<section class="panel roots-section" data-testid="roots-section">
+  <div class="section-title">
+    <div>
+      <h2>Allowed folders</h2>
+      <p>
+        Folders on <strong>{{ activeDevice()?.name }}</strong> that the agent is authorized to
+        access and modify in place.
+      </p>
+    </div>
+    @if (devices().length > 1) {
+      <div class="device-select">
+        <label for="device-root-select">Select computer:</label>
+        <select
+          id="device-root-select"
+          [value]="activeDevice()?.id"
+          (change)="deviceSelected.emit($any($event.target).value)"
+        >
+          @for (d of devices(); track d.id) {
+            <option [value]="d.id" [disabled]="d.revoked">
+              {{ d.name }} {{ d.revoked ? '(Revoked)' : '' }}
+            </option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+
+  @if (validationError()) {
+    <div class="message error" role="alert">{{ validationError() }}</div>
+  }
+  @if (addError()) {
+    <div class="message error" role="alert">{{ addError() }}</div>
+  }
+  @if (removeError()) {
+    <div class="message error" role="alert">{{ removeError() }}</div>
+  }
+  @if (loadError(); as error) {
+    <div class="message error" role="alert">{{ errorMessage(error) }}</div>
+  }
+
+  @if (loading() && roots() === undefined) {
+    <p>Loading allowed folders…</p>
+  } @else if (roots()?.length) {
+    <div class="table-wrap roots-table">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Allowed path</th>
+            <th scope="col">Added</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (root of roots(); track root.id) {
+            <tr>
+              <td>
+                <code class="root-path-code">{{ root.path }}</code>
+              </td>
+              <td>
+                <span class="tabular-nums" [title]="root.created | date: 'medium'">
+                  {{ root.created | date: 'shortDate' }}
+                </span>
+              </td>
+              <td>
+                <button
+                  class="danger quiet"
+                  type="button"
+                  (click)="removePath.emit(root.id)"
+                  [disabled]="removingRootId() === root.id"
+                  [attr.aria-label]="'Remove folder ' + root.path"
+                >
+                  Remove
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="empty-notice">No folders allowlisted for this device yet.</p>
+  }
+
+  @if (activeDevice() && !activeDevice()?.revoked) {
+    <form class="add-root-form" (submit)="$event.preventDefault(); submitPath()">
+      <label for="new-root-path">Add folder path</label>
+      <div class="form-row">
+        <input
+          id="new-root-path"
+          type="text"
+          [value]="newPath()"
+          (input)="onPathInput($any($event.target).value)"
+          placeholder="/home/user/designs or C:\Designs"
+          [disabled]="adding()"
+        />
+        <button type="submit" [disabled]="adding() || !newPath().trim()">
+          {{ adding() ? 'Adding…' : 'Add folder' }}
+        </button>
+      </div>
+      <small class="hint"
+        >Must be an absolute POSIX, Windows, or UNC path without traversal dots (..).</small
+      >
+    </form>
+  }
+</section>

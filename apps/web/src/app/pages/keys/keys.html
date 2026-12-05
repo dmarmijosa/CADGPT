@@ -1,22 +1,11 @@
-<section class="page-head">
-  <div class="section-title">
-    <div>
-      <h1>API keys</h1>
-      <p>
-        Per-user keys for connecting Claude, ChatGPT, or a programmatic MCP client to this
-        deployment.
-      </p>
-    </div>
-    <button
-      class="quiet"
-      type="button"
-      (click)="workspace.apiKeys.reload()"
-      [disabled]="workspace.apiKeys.isLoading()"
-    >
-      ↻ Refresh
-    </button>
-  </div>
-</section>
+<app-page-header
+  title="API keys"
+  subtitle="Per-user keys for connecting Claude, ChatGPT, or a programmatic MCP client to this deployment."
+  [showRefresh]="true"
+  [loading]="workspace.apiKeys.isLoading()"
+  refreshLabel="Refresh"
+  (refresh)="workspace.apiKeys.reload()"
+/>
 
 @if (workspace.apiKeys.error(); as error) {
   <div class="message error" role="alert">{{ errorMessage(error) }}</div>
@@ -85,71 +74,65 @@
 }
 
 @if (workspace.apiKeys.isLoading() && !workspace.apiKeys.hasValue()) {
-  <p>Loading API keys…</p>
+  <div class="skeleton-panel" aria-live="polite">
+    <span class="skeleton-line" style="width: 35%"></span>
+    <span class="skeleton-line" style="width: 80%"></span>
+    <p class="hint">Loading API keys…</p>
+  </div>
 } @else if (workspace.apiKeys.hasValue() && workspace.apiKeys.value().length) {
-  <table class="data">
-    <thead>
-      <tr>
-        <th scope="col">Name</th>
-        <th scope="col">Key</th>
-        <th scope="col">Scopes</th>
-        <th scope="col">Created</th>
-        <th scope="col">Last used</th>
-        <th scope="col">Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (key of workspace.apiKeys.value(); track key.id) {
-        <tr [class.revoked]="key.revoked">
-          <td>{{ key.name }}</td>
-          <td>
-            <code>cad_{{ key.prefix }}_…</code>
-          </td>
-          <td>{{ scopeLabel(key.scopes) }}</td>
-          <td class="tabular-nums" [title]="key.created | date: 'medium'">
-            {{ key.created | date: 'medium' }}
-          </td>
-          <td class="tabular-nums">
-            {{ key.lastUsed ? (key.lastUsed | date: 'medium') : 'Never' }}
-          </td>
-          <td>
-            @if (key.revoked) {
-              <span class="status">Revoked</span>
-            } @else if (confirmingRevoke() === key.id) {
-              <div class="confirm-row">
-                <span>Revoke this key?</span>
-                <button
-                  class="danger quiet"
-                  type="button"
-                  (click)="confirmRevoke(key.id)"
-                  [disabled]="revoking()"
-                >
-                  Confirm revoke
-                </button>
-                <button
-                  class="quiet"
-                  type="button"
-                  (click)="cancelRevoke()"
-                  [disabled]="revoking()"
-                >
-                  Cancel
-                </button>
-              </div>
-            } @else {
-              <button
-                class="danger quiet"
-                type="button"
-                (click)="askRevoke(key.id)"
-                [attr.aria-label]="'Revoke ' + key.name"
-              >
-                Revoke
-              </button>
-            }
-          </td>
+  <app-metric-strip [items]="metrics()" ariaLabel="API keys summary" />
+
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Key</th>
+          <th scope="col">Scopes</th>
+          <th scope="col">Created</th>
+          <th scope="col">Last used</th>
+          <th scope="col">Actions</th>
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (key of workspace.apiKeys.value(); track key.id) {
+          <tr [class.revoked]="key.revoked">
+            <td>
+              <strong>{{ key.name }}</strong>
+            </td>
+            <td>
+              <code>cad_{{ key.prefix }}_…</code>
+            </td>
+            <td>{{ scopeLabel(key.scopes) }}</td>
+            <td class="tabular-nums" [title]="key.created | date: 'medium'">
+              {{ key.created | date: 'medium' }}
+            </td>
+            <td class="tabular-nums">
+              {{ key.lastUsed ? (key.lastUsed | date: 'medium') : 'Never' }}
+            </td>
+            <td>
+              @if (key.revoked) {
+                <span class="status">Revoked</span>
+              } @else {
+                <app-confirm-action
+                  [confirming]="confirmingRevoke() === key.id"
+                  [busy]="revoking()"
+                  triggerLabel="Revoke"
+                  prompt="Revoke this key?"
+                  confirmLabel="Confirm revoke"
+                  cancelLabel="Cancel"
+                  [ariaLabel]="'Revoke ' + key.name"
+                  (requested)="askRevoke(key.id)"
+                  (confirmed)="confirmRevoke(key.id)"
+                  (cancelled)="cancelRevoke()"
+                />
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
 } @else {
   <article class="panel empty">
     <h2>No API keys yet</h2>

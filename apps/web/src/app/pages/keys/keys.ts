@@ -1,33 +1,31 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormField, form, maxLength, required } from '@angular/forms/signals';
 import { ApiClient } from '../../core/api/api-client';
 import type { ApiKeyCreated, ApiKeyScope } from '../../core/api/models';
+import { createApiKeySchema } from '../../core/api/schemas';
 import { WorkspaceStore } from '../../core/state/workspace.store';
+import { formatErrorMessage } from '../../core/utils/format';
+import { ConfirmAction } from '../../shared/ui/confirm-action/confirm-action';
+import { MetricItem, MetricStrip } from '../../shared/ui/metric-strip/metric-strip';
+import { PageHeader } from '../../shared/ui/page-header/page-header';
 
 /**
  * Guarded API key management page. Lists every key this owner has minted
  * (`WorkspaceStore.apiKeys` — redacted, never the hash or full secret),
  * lets them mint a new one, and reveals the full secret exactly once right
- * after creation (never persisted client-side, e.g. no `localStorage`).
- * Revoking asks for inline confirmation (no `window.confirm`/`alert`),
- * mirroring `DevicesPage`.
- *
- * `mcpUrl` intentionally uses `location.origin + '/mcp'`, matching
- * `ConnectPage`'s own resource-URL computation, rather than
- * `environment.apiBaseUrl + '/mcp'`: `apiBaseUrl` is `''` in both
- * environment files (by design — the built app stays relative so it works
- * behind any host), so that concatenation would render a bare `/mcp`,
- * useless once pasted into an external client on another origin.
+ * after creation (never persisted client-side).
  */
 @Component({
   selector: 'app-keys-page',
-  imports: [FormField, DatePipe],
+  imports: [FormField, DatePipe, PageHeader, MetricStrip, ConfirmAction],
   templateUrl: './keys.html',
 })
 export class KeysPage {
   readonly workspace = inject(WorkspaceStore);
   private readonly api = inject(ApiClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly mcpUrl = location.origin + '/mcp';
 
@@ -47,8 +45,25 @@ export class KeysPage {
   readonly revoking = signal(false);
   readonly revokeError = signal('');
 
+  readonly metrics = computed<MetricItem[]>(() => {
+    if (!this.workspace.apiKeys.hasValue()) return [];
+    const keys = this.workspace.apiKeys.value();
+    const active = keys.filter((k) => !k.revoked).length;
+    const revoked = keys.length - active;
+    return [
+      { label: 'Active keys', value: active, tone: active > 0 ? 'positive' : 'default' },
+      { label: 'Revoked', value: revoked },
+    ];
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
+    });
+  }
+
   errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : 'Could not connect. Try again.';
+    return formatErrorMessage(error);
   }
 
   scopeLabel(scopes: ApiKeyScope[]): string {
@@ -60,19 +75,23 @@ export class KeysPage {
   }
 
   async createKey(): Promise<void> {
-    const name = this.model().name.trim();
-    if (!name) return;
+    const scopes: ApiKeyScope[] =
+      this.scope() === 'read' ? ['cad:read'] : ['cad:read', 'cad:write'];
+    const parsed = createApiKeySchema.safeParse({ name: this.model().name, scopes });
+    if (!parsed.success) {
+      this.error.set(parsed.error.issues[0]?.message ?? 'Invalid key settings.');
+      return;
+    }
+
     this.busy.set(true);
     this.error.set('');
     try {
-      const scopes: ApiKeyScope[] =
-        this.scope() === 'read' ? ['cad:read'] : ['cad:read', 'cad:write'];
-      const created = await this.api.createApiKey(name, scopes);
+      const created = await this.api.createApiKey(parsed.data.name, parsed.data.scopes);
       this.createdKey.set(created);
       this.model.set({ name: '' });
       this.scope.set('read_write');
     } catch (e) {
-      this.error.set(this.errorMessage(e));
+      this.error.set(formatErrorMessage(e));
     } finally {
       this.busy.set(false);
     }
@@ -84,15 +103,13 @@ export class KeysPage {
     try {
       await navigator.clipboard.writeText(created.key);
       this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 2000);
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
     } catch {
-      // Clipboard API unavailable (e.g. an insecure context) — the key is
-      // still visible and selectable on the page.
+      // Clipboard API unavailable — key remains visible and selectable on page.
     }
   }
 
-  /** Clears the one-time panel, then reloads the list — the newly created
-   * (redacted) key only appears in the table from this point on. */
   dismissCreatedKey(): void {
     this.createdKey.set(null);
     this.workspace.apiKeys.reload();
@@ -115,7 +132,7 @@ export class KeysPage {
       this.confirmingRevoke.set(null);
       this.workspace.apiKeys.reload();
     } catch (e) {
-      this.revokeError.set(this.errorMessage(e));
+      this.revokeError.set(formatErrorMessage(e));
     } finally {
       this.revoking.set(false);
     }

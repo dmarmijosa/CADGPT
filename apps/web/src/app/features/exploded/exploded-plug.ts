@@ -36,6 +36,7 @@ const LABELS_VISIBLE_AT = 0.35;
   selector: 'app-exploded-plug',
   imports: [TranslatePipe],
   templateUrl: './exploded-plug.html',
+  styleUrl: './exploded-plug.css',
 })
 export class ExplodedPlug {
   private readonly platformId = inject(PLATFORM_ID);

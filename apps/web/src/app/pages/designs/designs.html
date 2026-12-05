@@ -1,19 +1,11 @@
-<section class="page-head">
-  <div class="section-title">
-    <div>
-      <h1>{{ 'designs.title' | translate }}</h1>
-      <p>{{ 'designs.subtitle' | translate }}</p>
-    </div>
-    <button
-      class="quiet"
-      type="button"
-      (click)="workspace.designs.reload()"
-      [disabled]="workspace.designs.isLoading()"
-    >
-      ↻ Refresh
-    </button>
-  </div>
-</section>
+<app-page-header
+  [title]="'designs.title' | translate"
+  [subtitle]="'designs.subtitle' | translate"
+  [showRefresh]="true"
+  [loading]="workspace.designs.isLoading()"
+  refreshLabel="Refresh"
+  (refresh)="workspace.designs.reload()"
+/>
 
 @if (workspace.designs.error(); as error) {
   <div class="message error" role="alert">{{ errorMessage(error) }}</div>
@@ -26,34 +18,45 @@
 }
 
 @if (workspace.designs.isLoading() && !workspace.designs.hasValue()) {
-  <p>Loading designs…</p>
+  <div class="skeleton-panel" aria-live="polite">
+    <span class="skeleton-line" style="width: 35%"></span>
+    <span class="skeleton-line" style="width: 85%"></span>
+    <span class="skeleton-line" style="width: 65%"></span>
+    <p class="hint">Loading designs…</p>
+  </div>
 } @else if (workspace.designs.hasValue() && workspace.designs.value().length) {
-  <table class="data">
-    <thead>
-      <tr>
-        <th scope="col">Name</th>
-        <th scope="col">CAD</th>
-        <th scope="col">Updated</th>
-        <th scope="col">Preview</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (design of workspace.designs.value(); track design.id) {
+  <app-metric-strip [items]="metrics()" ariaLabel="Designs summary" />
+
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
         <tr>
-          <td>
-            <a [routerLink]="['/designs', design.id]">{{ design.name }}</a>
-          </td>
-          <td>{{ design.cadKind }}</td>
-          <td class="tabular-nums">{{ design.updated | date: 'medium' }}</td>
-          <td>
-            <span class="status" [class.succeeded]="design.hasMesh">
-              {{ design.hasMesh ? 'Preview ready' : 'No preview yet' }}
-            </span>
-          </td>
+          <th scope="col">Name</th>
+          <th scope="col">CAD</th>
+          <th scope="col">Updated</th>
+          <th scope="col">Preview</th>
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (design of workspace.designs.value(); track design.id) {
+          <tr>
+            <td>
+              <a [routerLink]="['/designs', design.id]"
+                ><strong>{{ design.name }}</strong></a
+              >
+            </td>
+            <td>{{ design.cadKind }}</td>
+            <td class="tabular-nums">{{ design.updated | date: 'medium' }}</td>
+            <td>
+              <span class="status" [class.succeeded]="design.hasMesh">
+                {{ design.hasMesh ? 'Preview ready' : 'No preview yet' }}
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
 } @else {
   <article class="panel empty">
     <h2>No designs yet</h2>

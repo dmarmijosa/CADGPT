@@ -1,36 +1,50 @@
-<a class="quiet" routerLink="/designs">&larr; Back to designs</a>
+<div class="detail-nav">
+  <a class="quiet" routerLink="/designs">&larr; Back to designs</a>
+</div>
 
 @if (error()) {
   <div class="message error" role="alert">{{ error() }}</div>
 } @else if (design(); as d) {
-  <section class="section-title">
+  <section class="section-title detail-header">
     <div>
       <p class="eyebrow">DESIGN</p>
       <h1>{{ d.name }}</h1>
     </div>
-    <span class="status">{{ d.cadKind }}</span>
+    <span class="status" [class.succeeded]="d.hasMesh">{{ d.cadKind }}</span>
   </section>
-  <section class="panel">
-    <p>
-      Created {{ d.created | date: 'medium' }} &middot; Updated {{ d.updated | date: 'medium' }}
-    </p>
+
+  <section class="panel detail-meta-grid">
+    <div class="detail-meta-item">
+      <span class="metric-label">Created</span>
+      <span class="tabular-nums">{{ d.created | date: 'medium' }}</span>
+    </div>
+    <div class="detail-meta-item">
+      <span class="metric-label">Updated</span>
+      <span class="tabular-nums">{{ d.updated | date: 'medium' }}</span>
+    </div>
     @if (d.latestJobId) {
-      <p>
-        Latest job: <code>{{ d.latestJobId }}</code>
-      </p>
+      <div class="detail-meta-item">
+        <span class="metric-label">Latest job</span>
+        <code>{{ d.latestJobId }}</code>
+      </div>
     }
   </section>
+
   @if (mesh(); as buffer) {
     <app-stl-viewer [mesh]="buffer" />
   } @else {
-    <section class="panel" aria-live="polite">
+    <section class="panel detail-pending" aria-live="polite">
       <p class="eyebrow">PREVIEW</p>
       <p>Preview pending — the machine has not uploaded a mesh yet.</p>
       @if (stillPending()) {
-        <p>Still pending after 2 minutes. Refresh the page to check again.</p>
+        <p class="hint">Still pending after 2 minutes. Refresh the page to check again.</p>
       }
     </section>
   }
 } @else if (busy()) {
-  <p>Loading design…</p>
+  <div class="skeleton-panel" aria-live="polite">
+    <span class="skeleton-line" style="width: 35%"></span>
+    <span class="skeleton-line" style="width: 70%"></span>
+    <p class="hint">Loading design…</p>
+  </div>
 }

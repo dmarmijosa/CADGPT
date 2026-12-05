@@ -1,8 +1,8 @@
-<section class="page-head">
-  <p class="eyebrow">{{ 'connect.eyebrow' | translate }}</p>
-  <h1>{{ 'connect.title' | translate }}</h1>
-  <p>{{ 'connect.subtitle' | translate }}</p>
-</section>
+<app-page-header
+  [eyebrow]="'connect.eyebrow' | translate"
+  [title]="'connect.title' | translate"
+  [subtitle]="'connect.subtitle' | translate"
+/>
 
 <section class="panel api-key-guide-panel" data-testid="api-key-guide">
   <div class="panel-header">
@@ -25,22 +25,12 @@
     </li>
     <li>
       {{ 'connect.api_key_step3_text' | translate }}
-      <div class="snippet-box">
-        <pre><code>Authorization: Bearer &lt;your_api_key&gt;</code></pre>
-        <button
-          type="button"
-          class="quiet"
-          (click)="copySnippet('Authorization: Bearer <your_api_key>', 'api-key-header')"
-          [attr.aria-label]="'connect.copy_snippet' | translate"
-        >
-          {{
-            (copiedSnippet() === 'api-key-header'
-              ? 'connect.snippet_copied'
-              : 'connect.copy_snippet'
-            ) | translate
-          }}
-        </button>
-      </div>
+      <app-code-snippet
+        [code]="apiKeyHeaderSnippet"
+        [copyLabel]="'connect.copy_snippet' | translate"
+        [copiedLabel]="'connect.snippet_copied' | translate"
+        [ariaLabel]="'connect.copy_snippet' | translate"
+      />
     </li>
   </ol>
 </section>
@@ -53,185 +43,56 @@
   <p>{{ 'connect.engines_subtitle' | translate }}</p>
 
   <div class="os-guides">
-    <!-- FreeCAD Card -->
-    <article class="os-guide" data-testid="engine-freecad">
-      <div class="os-guide-header">
-        <span class="status">{{ 'connect.engine_freecad_badge' | translate }}</span>
-        <h3>{{ 'connect.engine_freecad_title' | translate }}</h3>
-      </div>
-      <p>{{ 'connect.engine_freecad_desc' | translate }}</p>
-      <div class="engine-card-actions">
-        <a
-          href="https://www.freecad.org/downloads.php"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="cta"
-          data-testid="freecad-install-link"
-        >
-          {{ 'connect.engine_freecad_install_btn' | translate }}
-        </a>
-      </div>
-
-      <div class="command-snippets">
-        <div class="command-snippet-row">
-          <span class="pkg-label">{{ 'connect.engine_pkg_windows' | translate }}</span>
-          <div class="snippet-box">
-            <pre><code>{{ freecadWinget }}</code></pre>
-            <button
-              type="button"
-              class="quiet"
-              (click)="copySnippet(freecadWinget, 'freecad-winget')"
-              [attr.aria-label]="('connect.copy_snippet' | translate) + ' FreeCAD winget'"
-            >
-              {{
-                (copiedSnippet() === 'freecad-winget'
-                  ? 'connect.snippet_copied'
-                  : 'connect.copy_snippet'
-                ) | translate
-              }}
-            </button>
-          </div>
+    @for (engine of engineGuides; track engine.id) {
+      <article class="os-guide" [attr.data-testid]="engine.testId">
+        <div class="os-guide-header">
+          <span class="status">{{ engine.badgeKey | translate }}</span>
+          <h3>{{ engine.titleKey | translate }}</h3>
+        </div>
+        <p>{{ engine.descKey | translate }}</p>
+        <div class="engine-card-actions">
+          <a
+            [href]="engine.downloadUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="cta"
+            [attr.data-testid]="engine.installLinkTestId"
+          >
+            {{ engine.installBtnKey | translate }}
+          </a>
         </div>
 
-        <div class="command-snippet-row">
-          <span class="pkg-label">{{ 'connect.engine_pkg_macos' | translate }}</span>
-          <div class="snippet-box">
-            <pre><code>{{ freecadBrew }}</code></pre>
-            <button
-              type="button"
-              class="quiet"
-              (click)="copySnippet(freecadBrew, 'freecad-brew')"
-              [attr.aria-label]="('connect.copy_snippet' | translate) + ' FreeCAD brew'"
-            >
-              {{
-                (copiedSnippet() === 'freecad-brew'
-                  ? 'connect.snippet_copied'
-                  : 'connect.copy_snippet'
-                ) | translate
-              }}
-            </button>
-          </div>
+        <div class="command-snippets">
+          @for (pkg of engine.packages; track pkg.command) {
+            <div class="command-snippet-row">
+              <span class="pkg-label">{{ pkg.labelKey | translate }}</span>
+              <app-code-snippet
+                [code]="pkg.command"
+                [copyLabel]="'connect.copy_snippet' | translate"
+                [copiedLabel]="'connect.snippet_copied' | translate"
+                [ariaLabel]="('connect.copy_snippet' | translate) + pkg.ariaSuffix"
+              />
+            </div>
+          }
         </div>
-
-        <div class="command-snippet-row">
-          <span class="pkg-label">{{ 'connect.engine_pkg_linux' | translate }}</span>
-          <div class="snippet-box">
-            <pre><code>{{ freecadApt }}</code></pre>
-            <button
-              type="button"
-              class="quiet"
-              (click)="copySnippet(freecadApt, 'freecad-apt')"
-              [attr.aria-label]="('connect.copy_snippet' | translate) + ' FreeCAD apt'"
-            >
-              {{
-                (copiedSnippet() === 'freecad-apt'
-                  ? 'connect.snippet_copied'
-                  : 'connect.copy_snippet'
-                ) | translate
-              }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </article>
-
-    <!-- Blender Card -->
-    <article class="os-guide" data-testid="engine-blender">
-      <div class="os-guide-header">
-        <span class="status">{{ 'connect.engine_blender_badge' | translate }}</span>
-        <h3>{{ 'connect.engine_blender_title' | translate }}</h3>
-      </div>
-      <p>{{ 'connect.engine_blender_desc' | translate }}</p>
-      <div class="engine-card-actions">
-        <a
-          href="https://www.blender.org/download/"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="cta"
-          data-testid="blender-install-link"
-        >
-          {{ 'connect.engine_blender_install_btn' | translate }}
-        </a>
-      </div>
-
-      <div class="command-snippets">
-        <div class="command-snippet-row">
-          <span class="pkg-label">{{ 'connect.engine_pkg_windows' | translate }}</span>
-          <div class="snippet-box">
-            <pre><code>{{ blenderWinget }}</code></pre>
-            <button
-              type="button"
-              class="quiet"
-              (click)="copySnippet(blenderWinget, 'blender-winget')"
-              [attr.aria-label]="('connect.copy_snippet' | translate) + ' Blender winget'"
-            >
-              {{
-                (copiedSnippet() === 'blender-winget'
-                  ? 'connect.snippet_copied'
-                  : 'connect.copy_snippet'
-                ) | translate
-              }}
-            </button>
-          </div>
-        </div>
-
-        <div class="command-snippet-row">
-          <span class="pkg-label">{{ 'connect.engine_pkg_macos' | translate }}</span>
-          <div class="snippet-box">
-            <pre><code>{{ blenderBrew }}</code></pre>
-            <button
-              type="button"
-              class="quiet"
-              (click)="copySnippet(blenderBrew, 'blender-brew')"
-              [attr.aria-label]="('connect.copy_snippet' | translate) + ' Blender brew'"
-            >
-              {{
-                (copiedSnippet() === 'blender-brew'
-                  ? 'connect.snippet_copied'
-                  : 'connect.copy_snippet'
-                ) | translate
-              }}
-            </button>
-          </div>
-        </div>
-
-        <div class="command-snippet-row">
-          <span class="pkg-label">{{ 'connect.engine_pkg_linux' | translate }}</span>
-          <div class="snippet-box">
-            <pre><code>{{ blenderApt }}</code></pre>
-            <button
-              type="button"
-              class="quiet"
-              (click)="copySnippet(blenderApt, 'blender-apt')"
-              [attr.aria-label]="('connect.copy_snippet' | translate) + ' Blender apt'"
-            >
-              {{
-                (copiedSnippet() === 'blender-apt'
-                  ? 'connect.snippet_copied'
-                  : 'connect.copy_snippet'
-                ) | translate
-              }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </article>
+      </article>
+    }
   </div>
 </section>
 
 <section class="panel">
   <h2>{{ 'connect.resource_url_title' | translate }}</h2>
-  <p>
+  <div class="resource-url-row">
     <code>{{ resourceUrl }}</code>
-  </p>
-  <button
-    type="button"
-    class="quiet"
-    (click)="copyResourceUrl()"
-    [attr.aria-label]="('connect.copy_url' | translate) + ' ' + resourceUrl"
-  >
-    {{ (copied() ? 'connect.copied' : 'connect.copy_url') | translate }}
-  </button>
+    <button
+      type="button"
+      class="quiet"
+      (click)="copyResourceUrl()"
+      [attr.aria-label]="('connect.copy_url' | translate) + ' ' + resourceUrl"
+    >
+      {{ (copied() ? 'connect.copied' : 'connect.copy_url') | translate }}
+    </button>
+  </div>
 </section>
 
 <section class="panel" data-testid="gemini-steps">
@@ -241,20 +102,12 @@
   </div>
   <p>{{ 'connect.gemini_subtitle' | translate }}</p>
 
-  <div class="snippet-box">
-    <pre><code>{{ geminiPythonSnippet() }}</code></pre>
-    <button
-      type="button"
-      class="quiet"
-      (click)="copySnippet(geminiPythonSnippet(), 'gemini')"
-      [attr.aria-label]="'connect.gemini_copy_aria' | translate"
-    >
-      {{
-        (copiedSnippet() === 'gemini' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-          | translate
-      }}
-    </button>
-  </div>
+  <app-code-snippet
+    [code]="geminiPythonSnippet()"
+    [copyLabel]="'connect.copy_snippet' | translate"
+    [copiedLabel]="'connect.snippet_copied' | translate"
+    [ariaLabel]="'connect.gemini_copy_aria' | translate"
+  />
 </section>
 
 <section class="panel" data-testid="generic-mcp-steps">
@@ -264,50 +117,41 @@
   </div>
   <p>{{ 'connect.generic_mcp_subtitle' | translate }}</p>
 
-  <div class="snippet-box">
-    <pre><code>{{ genericMcpSnippet() }}</code></pre>
-    <button
-      type="button"
-      class="quiet"
-      (click)="copySnippet(genericMcpSnippet(), 'generic-mcp')"
-      [attr.aria-label]="'connect.generic_mcp_copy_aria' | translate"
-    >
-      {{
-        (copiedSnippet() === 'generic-mcp' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-          | translate
-      }}
-    </button>
-  </div>
+  <app-code-snippet
+    [code]="genericMcpSnippet()"
+    [copyLabel]="'connect.copy_snippet' | translate"
+    [copiedLabel]="'connect.snippet_copied' | translate"
+    [ariaLabel]="'connect.generic_mcp_copy_aria' | translate"
+  />
 
-  <table class="data mcp-paths-table">
-    <thead>
-      <tr>
-        <th>{{ 'connect.mcp_client_col' | translate }}</th>
-        <th>{{ 'connect.mcp_config_path_col' | translate }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Cursor</strong></td>
-        <td><code>.cursor/mcp.json</code></td>
-      </tr>
-      <tr>
-        <td><strong>Windsurf</strong></td>
-        <td><code>~/.codeium/windsurf/mcp_config.json</code></td>
-      </tr>
-      <tr>
-        <td><strong>Claude Desktop</strong></td>
-        <td>
-          <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>
-          (macOS)<br /><code>%APPDATA%\Claude\claude_desktop_config.json</code> (Windows)
-        </td>
-      </tr>
-      <tr>
-        <td><strong>Antigravity / Gemini CLI</strong></td>
-        <td><code>~/.gemini/antigravity-cli/mcp/</code></td>
-      </tr>
-    </tbody>
-  </table>
+  <div class="table-wrap mcp-paths-table">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'connect.mcp_client_col' | translate }}</th>
+          <th scope="col">{{ 'connect.mcp_config_path_col' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of mcpClientPaths; track row.client) {
+          <tr>
+            <td>
+              <strong>{{ row.client }}</strong>
+            </td>
+            <td>
+              @for (p of row.paths; track p.code; let last = $last) {
+                <code>{{ p.code }}</code
+                >{{ p.suffix ?? '' }}
+                @if (!last) {
+                  <br />
+                }
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
 </section>
 
 <section class="panel" data-testid="claude-steps">
@@ -373,13 +217,13 @@
   } @else if (workspace.devices.isLoading() && !workspace.devices.hasValue()) {
     <p>{{ 'connect.device_loading' | translate }}</p>
   } @else if (workspace.devices.hasValue() && workspace.devices.value().length) {
-    <ul>
+    <ul class="device-status-list">
       @for (d of workspace.devices.value(); track d.id) {
         <li>
           <span class="status" [class.online]="d.online">{{
             (d.online ? 'connect.device_online' : 'connect.device_offline') | translate
           }}</span>
-          {{ d.name }}
+          <span>{{ d.name }}</span>
         </li>
       }
     </ul>
@@ -406,20 +250,12 @@
       <h3>{{ 'connect.auto_service_title' | translate }}</h3>
     </div>
     <p>{{ 'connect.auto_service_desc' | translate }}</p>
-    <div class="snippet-box">
-      <pre><code>cadengine service install</code></pre>
-      <button
-        type="button"
-        class="quiet"
-        (click)="copySnippet(serviceInstallCommand, 'auto-service')"
-        [attr.aria-label]="'connect.auto_service_copy_aria' | translate"
-      >
-        {{
-          (copiedSnippet() === 'auto-service' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-            | translate
-        }}
-      </button>
-    </div>
+    <app-code-snippet
+      [code]="serviceInstallCommand"
+      [copyLabel]="'connect.copy_snippet' | translate"
+      [copiedLabel]="'connect.snippet_copied' | translate"
+      [ariaLabel]="'connect.auto_service_copy_aria' | translate"
+    />
   </article>
 
   <div class="manual-services-lead">
@@ -428,7 +264,6 @@
   </div>
 
   <div class="os-guides">
-    <!-- Linux systemd -->
     <article class="os-guide" data-testid="keep-alive-linux">
       <div class="os-guide-header">
         <span class="status">{{ 'connect.linux_badge' | translate }}</span>
@@ -439,23 +274,14 @@
         }}<code>/etc/systemd/system/cadengine.service</code>{{ 'connect.linux_desc_mid' | translate
         }}<code>youruser</code>{{ 'connect.linux_desc_suffix' | translate }}
       </p>
-      <div class="snippet-box">
-        <pre><code>{{ linuxSnippet() }}</code></pre>
-        <button
-          type="button"
-          class="quiet"
-          (click)="copySnippet(linuxSnippet(), 'linux')"
-          [attr.aria-label]="'connect.linux_copy_aria' | translate"
-        >
-          {{
-            (copiedSnippet() === 'linux' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-              | translate
-          }}
-        </button>
-      </div>
+      <app-code-snippet
+        [code]="linuxSnippet()"
+        [copyLabel]="'connect.copy_snippet' | translate"
+        [copiedLabel]="'connect.snippet_copied' | translate"
+        [ariaLabel]="'connect.linux_copy_aria' | translate"
+      />
     </article>
 
-    <!-- macOS launchd -->
     <article class="os-guide" data-testid="keep-alive-macos">
       <div class="os-guide-header">
         <span class="status">{{ 'connect.macos_badge' | translate }}</span>
@@ -466,27 +292,18 @@
         }}<code>~/Library/LaunchAgents/com.cadengine.agent.plist</code
         >{{ 'connect.macos_desc_suffix' | translate }}
       </p>
-      <div class="snippet-box">
-        <pre><code>{{ macosSnippet() }}</code></pre>
-        <button
-          type="button"
-          class="quiet"
-          (click)="copySnippet(macosSnippet(), 'macos')"
-          [attr.aria-label]="'connect.macos_copy_aria' | translate"
-        >
-          {{
-            (copiedSnippet() === 'macos' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-              | translate
-          }}
-        </button>
-      </div>
+      <app-code-snippet
+        [code]="macosSnippet()"
+        [copyLabel]="'connect.copy_snippet' | translate"
+        [copiedLabel]="'connect.snippet_copied' | translate"
+        [ariaLabel]="'connect.macos_copy_aria' | translate"
+      />
       <small class="hint"
         >{{ 'connect.macos_hint' | translate }}
         <code>launchctl load ~/Library/LaunchAgents/com.cadengine.agent.plist</code></small
       >
     </article>
 
-    <!-- Windows Task Scheduler -->
     <article class="os-guide" data-testid="keep-alive-windows">
       <div class="os-guide-header">
         <span class="status">{{ 'connect.windows_badge' | translate }}</span>
@@ -498,20 +315,12 @@
         >{{ 'connect.windows_desc_mid' | translate }}<code>YOURUSER</code
         >{{ 'connect.windows_desc_suffix' | translate }}
       </p>
-      <div class="snippet-box">
-        <pre><code>{{ windowsSnippet() }}</code></pre>
-        <button
-          type="button"
-          class="quiet"
-          (click)="copySnippet(windowsSnippet(), 'windows')"
-          [attr.aria-label]="'connect.windows_copy_aria' | translate"
-        >
-          {{
-            (copiedSnippet() === 'windows' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-              | translate
-          }}
-        </button>
-      </div>
+      <app-code-snippet
+        [code]="windowsSnippet()"
+        [copyLabel]="'connect.copy_snippet' | translate"
+        [copiedLabel]="'connect.snippet_copied' | translate"
+        [ariaLabel]="'connect.windows_copy_aria' | translate"
+      />
     </article>
   </div>
 </section>
@@ -523,141 +332,46 @@
   <p>{{ 'connect.quick_commands_subtitle' | translate }}</p>
 
   <div class="quick-commands-grid">
-    <div class="quick-command-card" data-testid="quick-cmd-gui">
-      <div class="quick-cmd-header">
-        <strong>cadengine gui</strong>
-        <span class="hint">{{ 'connect.quick_cmd_gui_desc' | translate }}</span>
+    @for (item of quickCommands; track item.testId) {
+      <div class="quick-command-card" [attr.data-testid]="item.testId">
+        <div class="quick-cmd-header">
+          <strong>{{ item.command }}</strong>
+          <span class="hint">{{ item.descKey | translate }}</span>
+        </div>
+        <app-code-snippet
+          [code]="item.command"
+          [copyLabel]="'connect.copy_snippet' | translate"
+          [copiedLabel]="'connect.snippet_copied' | translate"
+          [ariaLabel]="('connect.copy_snippet' | translate) + ' ' + item.command"
+        />
       </div>
-      <div class="snippet-box">
-        <pre><code>{{ quickCmdGui }}</code></pre>
-        <button
-          type="button"
-          class="quiet"
-          (click)="copySnippet(quickCmdGui, 'cmd-gui')"
-          [attr.aria-label]="('connect.copy_snippet' | translate) + ' cadengine gui'"
-        >
-          {{
-            (copiedSnippet() === 'cmd-gui' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-              | translate
-          }}
-        </button>
-      </div>
-    </div>
-
-    <div class="quick-command-card" data-testid="quick-cmd-pair">
-      <div class="quick-cmd-header">
-        <strong>cadengine pair</strong>
-        <span class="hint">{{ 'connect.quick_cmd_pair_desc' | translate }}</span>
-      </div>
-      <div class="snippet-box">
-        <pre><code>{{ quickCmdPair }}</code></pre>
-        <button
-          type="button"
-          class="quiet"
-          (click)="copySnippet(quickCmdPair, 'cmd-pair')"
-          [attr.aria-label]="('connect.copy_snippet' | translate) + ' cadengine pair'"
-        >
-          {{
-            (copiedSnippet() === 'cmd-pair' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-              | translate
-          }}
-        </button>
-      </div>
-    </div>
-
-    <div class="quick-command-card" data-testid="quick-cmd-status">
-      <div class="quick-cmd-header">
-        <strong>cadengine status</strong>
-        <span class="hint">{{ 'connect.quick_cmd_status_desc' | translate }}</span>
-      </div>
-      <div class="snippet-box">
-        <pre><code>{{ quickCmdStatus }}</code></pre>
-        <button
-          type="button"
-          class="quiet"
-          (click)="copySnippet(quickCmdStatus, 'cmd-status')"
-          [attr.aria-label]="('connect.copy_snippet' | translate) + ' cadengine status'"
-        >
-          {{
-            (copiedSnippet() === 'cmd-status' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-              | translate
-          }}
-        </button>
-      </div>
-    </div>
-
-    <div class="quick-command-card" data-testid="quick-cmd-doctor">
-      <div class="quick-cmd-header">
-        <strong>cadengine doctor</strong>
-        <span class="hint">{{ 'connect.quick_cmd_doctor_desc' | translate }}</span>
-      </div>
-      <div class="snippet-box">
-        <pre><code>{{ quickCmdDoctor }}</code></pre>
-        <button
-          type="button"
-          class="quiet"
-          (click)="copySnippet(quickCmdDoctor, 'cmd-doctor')"
-          [attr.aria-label]="('connect.copy_snippet' | translate) + ' cadengine doctor'"
-        >
-          {{
-            (copiedSnippet() === 'cmd-doctor' ? 'connect.snippet_copied' : 'connect.copy_snippet')
-              | translate
-          }}
-        </button>
-      </div>
-    </div>
+    }
   </div>
 </section>
 
 <section class="panel cli-reference-section" data-testid="cli-reference">
   <h2>{{ 'connect.cli_title' | translate }}</h2>
   <p>{{ 'connect.cli_subtitle' | translate }}</p>
-  <table class="data cli-table">
-    <thead>
-      <tr>
-        <th>{{ 'connect.cli_th_command' | translate }}</th>
-        <th>{{ 'connect.cli_th_description' | translate }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>cadengine pair</code></td>
-        <td>{{ 'connect.cli_cmd_pair' | translate }}</td>
-      </tr>
-      <tr>
-        <td><code>cadengine service [action]</code></td>
-        <td>{{ 'connect.cli_cmd_service' | translate }}</td>
-      </tr>
-      <tr>
-        <td><code>cadengine status [--json]</code></td>
-        <td>{{ 'connect.cli_cmd_status' | translate }}</td>
-      </tr>
-      <tr>
-        <td><code>cadengine doctor [--fix]</code></td>
-        <td>{{ 'connect.cli_cmd_doctor' | translate }}</td>
-      </tr>
-      <tr>
-        <td><code>cadengine test [--cad ...]</code></td>
-        <td>{{ 'connect.cli_cmd_test' | translate }}</td>
-      </tr>
-      <tr>
-        <td><code>cadengine gui [--tray-only]</code></td>
-        <td>{{ 'connect.cli_cmd_gui' | translate }}</td>
-      </tr>
-      <tr>
-        <td><code>cadengine logs [-f]</code></td>
-        <td>{{ 'connect.cli_cmd_logs' | translate }}</td>
-      </tr>
-      <tr>
-        <td><code>cadengine unpair [--force]</code></td>
-        <td>{{ 'connect.cli_cmd_unpair' | translate }}</td>
-      </tr>
-      <tr>
-        <td><code>cadengine version [--check]</code></td>
-        <td>{{ 'connect.cli_cmd_version' | translate }}</td>
-      </tr>
-    </tbody>
-  </table>
+  <div class="table-wrap cli-table">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'connect.cli_th_command' | translate }}</th>
+          <th scope="col">{{ 'connect.cli_th_description' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of cliReferenceRows; track row.syntax) {
+          <tr>
+            <td>
+              <code>{{ row.syntax }}</code>
+            </td>
+            <td>{{ row.descKey | translate }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
 </section>
 
 <section class="panel">

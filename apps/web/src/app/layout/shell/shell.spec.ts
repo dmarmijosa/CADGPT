@@ -393,4 +393,37 @@ describe('Shell (header, left rail nav, and footer)', () => {
     expect(shellElement.querySelector('#consent-sheet')).toBeNull();
     expect(clearConsentSpy).not.toHaveBeenCalled();
   });
+
+  it('toggles light/dark theme via the header theme button', async () => {
+    localStorage.clear();
+    document.documentElement.removeAttribute('data-theme');
+    const fakeAuth = {
+      ready: () => Promise.resolve(),
+      user: () => null,
+      token: () => null,
+      login: vi.fn(),
+      logout: () => Promise.resolve(),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: fakeAuth },
+        provideRouter([{ path: '', component: Shell, children: routes }]),
+      ],
+    });
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/about');
+
+    const shellElement = harness.routeNativeElement!;
+    const toggle = shellElement.querySelector('button.theme-toggle') as HTMLButtonElement;
+    expect(toggle).toBeTruthy();
+
+    toggle.click();
+    harness.fixture.detectChanges();
+    TestBed.tick();
+
+    expect(['light', 'dark']).toContain(document.documentElement.getAttribute('data-theme'));
+    localStorage.clear();
+    document.documentElement.removeAttribute('data-theme');
+  });
 });

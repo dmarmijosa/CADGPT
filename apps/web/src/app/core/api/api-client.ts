@@ -75,6 +75,10 @@ export class ApiClient {
     return this.api.request<{ removed: boolean }>('/api/roots/' + id, 'DELETE');
   }
 
+  approvePairing(userCode: string): Promise<{ approved: boolean }> {
+    return this.api.request<{ approved: boolean }>('/api/pairings/approve', 'POST', { userCode });
+  }
+
   deleteAccount(): Promise<void> {
     return this.api.requestVoid('/api/account', 'DELETE');
   }

@@ -1,37 +1,30 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ApiService } from '../../core/api/api.service';
+import { ApiClient } from '../../core/api/api-client';
+import type { DesignDetail } from '../../core/api/models';
+import { formatErrorMessage } from '../../core/utils/format';
 import { StlViewer } from '../../features/viewer/stl-viewer';
 
-export interface DesignDetail {
-  id: string;
-  name: string;
-  cadKind: string;
-  created: number;
-  updated: number;
-  latestJobId: string | null;
-  hasMesh: boolean;
-}
+export type { DesignDetail };
 
 const POLL_INTERVAL_MS = 5000;
 const POLL_MAX_ATTEMPTS = 24; // ~2 minutes at 5 s intervals
 
 /**
  * Guarded single-design view (`GET /api/designs/:id`, `GET
- * /api/designs/:id/mesh`). Renders the STL viewer once a mesh exists (spec
- * mesh-viewer "Preview renders after job completion"); otherwise shows a
- * pending state and polls the design endpoint every 5 s (spec mesh-viewer
- * "Pending State Without Mesh") — the mesh binary is never requested while
- * `hasMesh` is false.
+ * /api/designs/:id/mesh`). Renders the STL viewer once a mesh exists;
+ * otherwise shows a pending state and polls the design endpoint every 5 s —
+ * the mesh binary is never requested while `hasMesh` is false.
  */
 @Component({
   selector: 'app-design-detail-page',
   imports: [RouterLink, StlViewer, DatePipe],
   templateUrl: './design-detail.html',
+  styleUrl: './design-detail.css',
 })
 export class DesignDetailPage implements OnInit, OnDestroy {
-  private readonly api = inject(ApiService);
+  private readonly api = inject(ApiClient);
 
   readonly id = input<string>('');
 
@@ -59,19 +52,17 @@ export class DesignDetailPage implements OnInit, OnDestroy {
     this.busy.set(true);
     this.error.set('');
     try {
-      const design = await this.api.request<DesignDetail>('/api/designs/' + this.id());
+      const design = await this.api.design(this.id());
       this.design.set(design);
       if (design.hasMesh) {
         this.stopPolling();
-        this.mesh.set(await this.api.requestArrayBuffer('/api/designs/' + this.id() + '/mesh'));
+        this.mesh.set(await this.api.designMesh(this.id()));
       } else {
         this.schedulePoll();
       }
     } catch (e) {
       this.error.set(
-        e instanceof Error
-          ? e.message
-          : 'Could not load this design. It may not exist, or it is not yours.',
+        formatErrorMessage(e, 'Could not load this design. It may not exist, or it is not yours.'),
       );
     } finally {
       this.busy.set(false);

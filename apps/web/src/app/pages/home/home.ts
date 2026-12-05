@@ -33,6 +33,7 @@ export const ENGINES = [
   selector: 'app-home-page',
   imports: [RouterLink, ExplodedPlug, RevealOnScrollDirective, TranslatePipe],
   templateUrl: './home.html',
+  styleUrl: './home.css',
 })
 export class HomePage {
   readonly auth = inject(AuthService);

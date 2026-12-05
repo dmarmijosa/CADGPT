@@ -3,22 +3,19 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormField, form, max, min } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { ApiClient } from '../../core/api/api-client';
-import { WorkspaceStore } from '../../core/state/workspace.store';
+import { createBoxPayloadSchema } from '../../core/api/schemas';
 import { TranslatePipe } from '../../core/i18n';
+import { WorkspaceStore } from '../../core/state/workspace.store';
+import { formatErrorMessage } from '../../core/utils/format';
+import { MetricItem, MetricStrip } from '../../shared/ui/metric-strip/metric-strip';
+import { PageHeader } from '../../shared/ui/page-header/page-header';
 
 /**
- * Guarded designs list (`GET /api/designs`, owner-scoped by the server —
- * spec document-registry "List scoped to owner"). This page renders
- * `WorkspaceStore.designs` as-is: it never filters rows client-side and
- * never calls anything but that one owner-scoped endpoint.
- *
- * Keeps a "create a test box" form, collapsed by default, for the README's
- * "Try the first operation" walkthrough — the MCP tool flow documents the
- * same operation for a connected assistant.
+ * Guarded designs list (`GET /api/designs`, owner-scoped by the server).
  */
 @Component({
   selector: 'app-designs-page',
-  imports: [FormField, RouterLink, DatePipe, TranslatePipe],
+  imports: [FormField, RouterLink, DatePipe, TranslatePipe, PageHeader, MetricStrip],
   templateUrl: './designs.html',
 })
 export class DesignsPage {
@@ -52,8 +49,23 @@ export class DesignsPage {
       ),
   );
 
+  readonly metrics = computed<MetricItem[]>(() => {
+    if (!this.workspace.designs.hasValue()) return [];
+    const designs = this.workspace.designs.value();
+    const withMesh = designs.filter((d) => d.hasMesh).length;
+    return [
+      { label: 'Total designs', value: designs.length },
+      { label: '3D previews ready', value: withMesh, tone: withMesh > 0 ? 'positive' : 'default' },
+      {
+        label: 'Online FreeCAD targets',
+        value: this.freecadOptions().length,
+        tone: this.freecadOptions().length > 0 ? 'accent' : 'default',
+      },
+    ];
+  });
+
   errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : 'Could not connect. Try again.';
+    return formatErrorMessage(error);
   }
 
   selectOption(value: string): void {
@@ -62,16 +74,22 @@ export class DesignsPage {
   }
 
   async createBox(): Promise<void> {
+    const parsed = createBoxPayloadSchema.safeParse(this.model());
+    if (!parsed.success) {
+      this.error.set(parsed.error.issues[0]?.message ?? 'Invalid box dimensions.');
+      return;
+    }
+
     this.busy.set(true);
     this.error.set('');
     this.notice.set('');
     try {
-      await this.api.createBoxJob(this.model());
+      await this.api.createBoxJob(parsed.data);
       this.notice.set('Job queued for that device. Check Jobs for the result.');
       this.model.update((m) => ({ ...m, confirmed: false }));
       this.workspace.refreshAll();
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : 'Could not connect. Try again.');
+      this.error.set(formatErrorMessage(e));
     } finally {
       this.busy.set(false);
     }

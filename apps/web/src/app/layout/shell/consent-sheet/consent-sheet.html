@@ -1,0 +1,134 @@
+@if (open()) {
+  <div
+    id="consent-backdrop"
+    class="stitch-consent-backdrop active"
+    (click)="onBackdropClick()"
+    aria-hidden="true"
+  ></div>
+  <div
+    id="consent-sheet"
+    class="stitch-consent-sheet active"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="consent-title"
+  >
+    <div class="stitch-consent-header">
+      <div class="stitch-consent-badge">{{ 'consent.badge' | translate }}</div>
+      @if (reviewMode()) {
+        <div class="stitch-consent-status-badge">
+          <span class="status-dot"></span>
+          <span>{{ 'consent.status_active' | translate }}</span>
+        </div>
+      }
+      <h2 id="consent-title" class="stitch-consent-title">{{ 'consent.title' | translate }}</h2>
+      <p class="stitch-consent-subtitle">
+        {{ 'consent.subtitle' | translate }}
+      </p>
+    </div>
+
+    <div class="stitch-consent-body">
+      <div class="stitch-consent-card">
+        <div class="stitch-consent-card-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+            <line x1="8" y1="21" x2="16" y2="21" />
+            <line x1="12" y1="17" x2="12" y2="21" />
+          </svg>
+        </div>
+        <div class="stitch-consent-card-text">
+          <strong>{{ 'consent.local_title' | translate }}</strong>
+          <p>{{ 'consent.local_desc' | translate }}</p>
+        </div>
+      </div>
+
+      <div class="stitch-consent-card">
+        <div class="stitch-consent-card-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
+            />
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+            <line x1="12" y1="22.08" x2="12" y2="12" />
+          </svg>
+        </div>
+        <div class="stitch-consent-card-text">
+          <strong>{{ 'consent.retention_title' | translate }}</strong>
+          <p>{{ 'consent.retention_desc' | translate }}</p>
+        </div>
+      </div>
+
+      <div class="stitch-consent-card">
+        <div class="stitch-consent-card-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+        </div>
+        <div class="stitch-consent-card-text">
+          <strong>{{ 'consent.forgotten_title' | translate }}</strong>
+          <p>{{ 'consent.forgotten_desc' | translate }}</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="stitch-consent-footer">
+      @if (reviewMode()) {
+        <button
+          type="button"
+          id="consent-close-btn"
+          class="stitch-consent-btn btn-close"
+          (click)="closed.emit()"
+        >
+          {{ 'consent.close_btn' | translate }}
+        </button>
+      } @else {
+        <label class="stitch-consent-checkbox-label" for="consent-accept-check">
+          <input
+            type="checkbox"
+            id="consent-accept-check"
+            class="stitch-consent-checkbox"
+            [checked]="checkboxChecked()"
+            (change)="onConsentCheckChange($event)"
+          />
+          <span>{{ 'consent.checkbox' | translate }}</span>
+        </label>
+
+        <button
+          type="button"
+          id="consent-accept-btn"
+          class="stitch-consent-btn"
+          [disabled]="!checkboxChecked()"
+          (click)="submitAccept()"
+        >
+          {{ 'consent.accept_btn' | translate }}
+        </button>
+      }
+    </div>
+  </div>
+}

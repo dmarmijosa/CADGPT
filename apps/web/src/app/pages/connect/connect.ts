@@ -1,15 +1,23 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { z } from 'zod';
-import { WorkspaceStore } from '../../core/state/workspace.store';
+import { deviceQuerySchema } from '../../core/api/schemas';
 import { TranslatePipe } from '../../core/i18n';
-
-const deviceQuerySchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(128)
-  .regex(/^[a-zA-Z0-9_-]+$/);
+import { WorkspaceStore } from '../../core/state/workspace.store';
+import { CodeSnippet } from '../../shared/ui/code-snippet/code-snippet';
+import { PageHeader } from '../../shared/ui/page-header/page-header';
+import {
+  API_KEY_HEADER_SNIPPET,
+  CLI_REFERENCE_ROWS,
+  ENGINE_INSTALL_GUIDES,
+  MCP_CLIENT_PATHS,
+  QUICK_COMMANDS,
+  SERVICE_INSTALL_COMMAND,
+  buildGeminiPythonSnippet,
+  buildGenericMcpSnippet,
+  buildLinuxSystemdSnippet,
+  buildMacosLaunchdSnippet,
+  buildWindowsTaskSnippet,
+} from './connect-snippets';
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -20,116 +28,33 @@ const POLL_INTERVAL_MS = 10_000;
  */
 @Component({
   selector: 'app-connect-page',
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, CodeSnippet, PageHeader],
   templateUrl: './connect.html',
+  styleUrl: './connect.css',
 })
 export class ConnectPage {
   readonly workspace = inject(WorkspaceStore);
   private readonly destroyRef = inject(DestroyRef);
   private timer: ReturnType<typeof setInterval> | undefined;
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly device = input<string>('');
   readonly resourceUrl = location.origin + '/mcp';
   readonly serverOrigin = location.origin;
   readonly copied = signal(false);
-  readonly copiedSnippet = signal<string | null>(null);
-  readonly serviceInstallCommand = 'cadengine service install';
 
-  readonly freecadWinget = 'winget install FreeCAD.FreeCAD';
-  readonly freecadBrew = 'brew install --cask freecad';
-  readonly freecadApt = 'sudo apt install freecad';
+  readonly apiKeyHeaderSnippet = API_KEY_HEADER_SNIPPET;
+  readonly serviceInstallCommand = SERVICE_INSTALL_COMMAND;
+  readonly engineGuides = ENGINE_INSTALL_GUIDES;
+  readonly quickCommands = QUICK_COMMANDS;
+  readonly cliReferenceRows = CLI_REFERENCE_ROWS;
+  readonly mcpClientPaths = MCP_CLIENT_PATHS;
 
-  readonly blenderWinget = 'winget install BlenderFoundation.Blender';
-  readonly blenderBrew = 'brew install --cask blender';
-  readonly blenderApt = 'sudo apt install blender';
-
-  readonly quickCmdGui = 'cadengine gui';
-  readonly quickCmdPair = 'cadengine pair';
-  readonly quickCmdStatus = 'cadengine status';
-  readonly quickCmdDoctor = 'cadengine doctor';
-
-  readonly geminiPythonSnippet = computed(
-    () => `# Google Gemini 2.5 / 1.5 with CAD Engine MCP Integration
-import os
-from google import genai
-from google.genai import types
-
-client = genai.Client()
-CAD_API_KEY = os.environ.get("CADENGINE_API_KEY", "cad_sk_your_api_key_here")
-CAD_ENDPOINT = "${this.resourceUrl}"
-
-# Register CAD Engine operations as Gemini function declarations
-response = client.models.generate_content(
-    model="gemini-2.5-flash",
-    contents="Model a mechanical mounting plate 100x50x10mm with 4 M5 corner holes in FreeCAD",
-    config=types.GenerateContentConfig(
-        tools=[...],  # Auto-mapped from CAD Engine tool schema
-    ),
-)
-print(response.text)`,
-  );
-
-  readonly genericMcpSnippet = computed(
-    () => `{
-  "mcpServers": {
-    "cadengine": {
-      "url": "${this.resourceUrl}",
-      "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
-      }
-    }
-  }
-}`,
-  );
-
-  readonly linuxSnippet = computed(
-    () => `sudo tee /etc/systemd/system/cadengine.service >/dev/null <<'EOF'
-[Unit]
-Description=CAD Engine Background Agent
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=youruser
-ExecStart=/usr/local/bin/cadengine --server ${this.serverOrigin}
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-EOF
-sudo systemctl daemon-reload
-sudo systemctl enable --now cadengine`,
-  );
-
-  readonly macosSnippet = computed(
-    () => `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>com.cadengine.agent</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/Applications/CAD Engine.app/Contents/MacOS/cadengine</string>
-    <string>--server</string>
-    <string>${this.serverOrigin}</string>
-  </array>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>/tmp/cadengine.log</string>
-  <key>StandardErrorPath</key><string>/tmp/cadengine.log</string>
-</dict>
-</plist>`,
-  );
-
-  readonly windowsSnippet = computed(
-    () => `$exe = "C:\\Program Files\\CAD Engine\\cadengine.exe"
-$action  = New-ScheduledTaskAction -Execute $exe -Argument "--server ${this.serverOrigin}"
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User "YOURUSER"
-$settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
-Register-ScheduledTask -TaskName "CAD Engine" -Action $action -Trigger $trigger -Settings $settings -RunLevel Limited -User "YOURUSER"
-Start-ScheduledTask -TaskName "CAD Engine"`,
-  );
+  readonly geminiPythonSnippet = computed(() => buildGeminiPythonSnippet(this.resourceUrl));
+  readonly genericMcpSnippet = computed(() => buildGenericMcpSnippet(this.resourceUrl));
+  readonly linuxSnippet = computed(() => buildLinuxSystemdSnippet(this.serverOrigin));
+  readonly macosSnippet = computed(() => buildMacosLaunchdSnippet(this.serverOrigin));
+  readonly windowsSnippet = computed(() => buildWindowsTaskSnippet(this.serverOrigin));
 
   readonly validatedDeviceId = computed(() => {
     const res = deviceQuerySchema.safeParse(this.device());
@@ -156,6 +81,7 @@ Start-ScheduledTask -TaskName "CAD Engine"`,
     });
     this.destroyRef.onDestroy(() => {
       if (this.timer) clearInterval(this.timer);
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
     });
   }
 
@@ -163,19 +89,8 @@ Start-ScheduledTask -TaskName "CAD Engine"`,
     try {
       await navigator.clipboard.writeText(this.resourceUrl);
       this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 2000);
-    } catch {
-      // Clipboard API unavailable
-    }
-  }
-
-  async copySnippet(text: string, os: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text);
-      this.copiedSnippet.set(os);
-      setTimeout(() => {
-        if (this.copiedSnippet() === os) this.copiedSnippet.set(null);
-      }, 2000);
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
     } catch {
       // Clipboard API unavailable
     }

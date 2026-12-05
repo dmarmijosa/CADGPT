@@ -1,21 +1,11 @@
-<section class="page-head">
-  <div class="section-title">
-    <div>
-      <h1>{{ 'devices.title' | translate }}</h1>
-      <p>
-        {{ 'devices.subtitle' | translate }}
-      </p>
-    </div>
-    <button
-      class="quiet"
-      type="button"
-      (click)="workspace.devices.reload()"
-      [disabled]="workspace.devices.isLoading()"
-    >
-      {{ 'devices.refresh' | translate }}
-    </button>
-  </div>
-</section>
+<app-page-header
+  [title]="'devices.title' | translate"
+  [subtitle]="'devices.subtitle' | translate"
+  [showRefresh]="true"
+  [loading]="workspace.devices.isLoading()"
+  [refreshLabel]="'devices.refresh' | translate"
+  (refresh)="workspace.devices.reload()"
+/>
 
 @if (workspace.devices.error(); as error) {
   <div class="message error" role="alert">{{ errorMessage(error) }}</div>
@@ -25,185 +15,93 @@
 }
 
 @if (workspace.devices.isLoading() && !workspace.devices.hasValue()) {
-  <p>{{ 'devices.loading' | translate }}</p>
+  <div class="skeleton-panel" aria-live="polite">
+    <span class="skeleton-line" style="width: 40%"></span>
+    <span class="skeleton-line" style="width: 85%"></span>
+    <span class="skeleton-line" style="width: 70%"></span>
+    <p class="hint">{{ 'devices.loading' | translate }}</p>
+  </div>
 } @else if (workspace.devices.hasValue() && workspace.devices.value().length) {
-  <table class="data">
-    <thead>
-      <tr>
-        <th scope="col">{{ 'devices.th_name' | translate }}</th>
-        <th scope="col">{{ 'devices.th_status' | translate }}</th>
-        <th scope="col">{{ 'devices.th_last_seen' | translate }}</th>
-        <th scope="col">{{ 'devices.th_cads' | translate }}</th>
-        <th scope="col">{{ 'devices.th_actions' | translate }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (device of workspace.devices.value(); track device.id) {
+  <app-metric-strip [items]="metrics()" ariaLabel="Devices summary" />
+
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
         <tr>
-          <td>{{ device.name }}</td>
-          <td>
-            <span class="status" [class.online]="device.online">
-              {{ device.revoked ? 'Revoked' : device.online ? 'Online' : 'Offline' }}
-            </span>
-          </td>
-          <td>
-            <span class="tabular-nums" [title]="device.lastSeen | date: 'medium'">
-              {{ relativeLastSeen(device.lastSeen) }}
-            </span>
-          </td>
-          <td>
-            @for (cad of device.cads; track cad.id) {
-              <div class="cad-summary">
-                <strong>{{ cad.name }}</strong> {{ cad.version || 'version not verified' }}
-                <span class="status" [class.succeeded]="cad.executable">
-                  {{ cad.executable ? 'Executable' : 'Detection only' }}
-                </span>
-              </div>
-            } @empty {
-              <span>No CAD detected</span>
-            }
-          </td>
-          <td>
-            @if (device.revoked) {
-              <span>—</span>
-            } @else if (confirmingRevoke() === device.id) {
-              <div class="confirm-row">
-                <span>Revoke this device?</span>
-                <button
-                  class="danger quiet"
-                  type="button"
-                  (click)="confirmRevoke(device.id)"
-                  [disabled]="revoking()"
-                >
-                  Confirm revoke
-                </button>
-                <button
-                  class="quiet"
-                  type="button"
-                  (click)="cancelRevoke()"
-                  [disabled]="revoking()"
-                >
-                  Cancel
-                </button>
-              </div>
-            } @else {
-              <button
-                class="danger quiet"
-                type="button"
-                (click)="askRevoke(device.id)"
-                [attr.aria-label]="'Revoke access for ' + device.name"
-              >
-                Revoke access
-              </button>
-            }
-          </td>
+          <th scope="col">{{ 'devices.th_name' | translate }}</th>
+          <th scope="col">{{ 'devices.th_status' | translate }}</th>
+          <th scope="col">{{ 'devices.th_last_seen' | translate }}</th>
+          <th scope="col">{{ 'devices.th_cads' | translate }}</th>
+          <th scope="col">{{ 'devices.th_actions' | translate }}</th>
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @for (device of workspace.devices.value(); track device.id) {
+          <tr>
+            <td>
+              <strong>{{ device.name }}</strong>
+            </td>
+            <td>
+              <span class="status" [class.online]="device.online">
+                {{ device.revoked ? 'Revoked' : device.online ? 'Online' : 'Offline' }}
+              </span>
+            </td>
+            <td>
+              <span class="tabular-nums" [title]="device.lastSeen | date: 'medium'">
+                {{ relativeLastSeen(device.lastSeen) }}
+              </span>
+            </td>
+            <td>
+              @for (cad of device.cads; track cad.id) {
+                <div class="cad-summary">
+                  <strong>{{ cad.name }}</strong> {{ cad.version || 'version not verified' }}
+                  <span class="status" [class.succeeded]="cad.executable">
+                    {{ cad.executable ? 'Executable' : 'Detection only' }}
+                  </span>
+                </div>
+              } @empty {
+                <span class="hint">No CAD detected</span>
+              }
+            </td>
+            <td>
+              @if (device.revoked) {
+                <span>—</span>
+              } @else {
+                <app-confirm-action
+                  [confirming]="confirmingRevoke() === device.id"
+                  [busy]="revoking()"
+                  triggerLabel="Revoke access"
+                  prompt="Revoke this device?"
+                  confirmLabel="Confirm revoke"
+                  cancelLabel="Cancel"
+                  [ariaLabel]="'Revoke access for ' + device.name"
+                  (requested)="askRevoke(device.id)"
+                  (confirmed)="confirmRevoke(device.id)"
+                  (cancelled)="cancelRevoke()"
+                />
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
 
   @if (roots; as rootsResource) {
-    <section class="panel roots-section" data-testid="roots-section">
-      <div class="section-title">
-        <div>
-          <h2>Allowed folders</h2>
-          <p>
-            Folders on <strong>{{ activeDevice()?.name }}</strong> that the agent is authorized to
-            access and modify in place.
-          </p>
-        </div>
-        @if (workspace.devices.value().length > 1) {
-          <div class="device-select">
-            <label for="device-root-select">Select computer:</label>
-            <select
-              id="device-root-select"
-              [value]="activeDevice()?.id"
-              (change)="selectDevice($any($event.target).value)"
-            >
-              @for (d of workspace.devices.value(); track d.id) {
-                <option [value]="d.id" [disabled]="d.revoked">
-                  {{ d.name }} {{ d.revoked ? '(Revoked)' : '' }}
-                </option>
-              }
-            </select>
-          </div>
-        }
-      </div>
-
-      @if (addRootError()) {
-        <div class="message error" role="alert">{{ addRootError() }}</div>
-      }
-      @if (removeRootError()) {
-        <div class="message error" role="alert">{{ removeRootError() }}</div>
-      }
-
-      @if (rootsResource.error(); as error) {
-        <div class="message error" role="alert">{{ errorMessage(error) }}</div>
-      }
-
-      @if (rootsResource.isLoading() && !rootsResource.hasValue()) {
-        <p>Loading allowed folders…</p>
-      } @else if (rootsResource.hasValue() && rootsResource.value().length) {
-        <table class="data roots-table">
-          <thead>
-            <tr>
-              <th scope="col">Allowed path</th>
-              <th scope="col">Added</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (root of rootsResource.value(); track root.id) {
-              <tr>
-                <td>
-                  <code>{{ root.path }}</code>
-                </td>
-                <td>
-                  <span class="tabular-nums" [title]="root.created | date: 'medium'">
-                    {{ root.created | date: 'shortDate' }}
-                  </span>
-                </td>
-                <td>
-                  <button
-                    class="danger quiet"
-                    type="button"
-                    (click)="removeRoot(root.id)"
-                    [disabled]="removingRootId() === root.id"
-                    [attr.aria-label]="'Remove folder ' + root.path"
-                  >
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      } @else {
-        <p class="empty-notice">No folders allowlisted for this device yet.</p>
-      }
-
-      @if (activeDevice() && !activeDevice()?.revoked) {
-        <form class="add-root-form" (submit)="$event.preventDefault(); addRoot()">
-          <label for="new-root-path">Add folder path</label>
-          <div class="form-row">
-            <input
-              id="new-root-path"
-              type="text"
-              [value]="newPath()"
-              (input)="newPath.set($any($event.target).value)"
-              placeholder="/home/user/designs or C:\Designs"
-              [disabled]="addingRoot()"
-            />
-            <button type="submit" [disabled]="addingRoot() || !newPath().trim()">
-              {{ addingRoot() ? 'Adding…' : 'Add folder' }}
-            </button>
-          </div>
-          <small class="hint"
-            >Must be an absolute POSIX, Windows, or UNC path without traversal dots (..).</small
-          >
-        </form>
-      }
-    </section>
+    <app-allowed-roots-panel
+      [devices]="workspace.devices.value()"
+      [activeDevice]="activeDevice()"
+      [roots]="rootsResource.hasValue() ? rootsResource.value() : undefined"
+      [loading]="rootsResource.isLoading()"
+      [loadError]="rootsResource.error()"
+      [adding]="addingRoot()"
+      [addError]="addRootError()"
+      [removingRootId]="removingRootId()"
+      [removeError]="removeRootError()"
+      (deviceSelected)="selectDevice($event)"
+      (addPath)="addRoot($event)"
+      (removePath)="removeRoot($event)"
+    />
   }
 } @else {
   <article class="panel empty">

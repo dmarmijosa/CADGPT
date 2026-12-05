@@ -1,0 +1,17 @@
+.cad-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.cad-summary:last-child {
+  margin-bottom: 0;
+}
+
+.cad-summary strong {
+  color: var(--color-ink);
+}

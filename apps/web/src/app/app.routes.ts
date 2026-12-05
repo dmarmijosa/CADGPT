@@ -29,6 +29,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./pages/keys/keys').then((m) => m.KeysPage),
   },
+  { path: 'api-keys', redirectTo: 'keys', pathMatch: 'full' },
   {
     path: 'devices',
     canActivate: [authGuard],

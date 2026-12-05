@@ -410,8 +410,8 @@ describe('ConnectPage (spec mcp-client-onboarding)', () => {
     expect(tableText).toContain('~/.gemini/antigravity-cli/mcp/');
   });
 
-  it('copies API Key header, Gemini, and Generic MCP snippets via copySnippet handler', async () => {
-    const { fixture } = setup([onlineDevice]);
+  it('copies API Key header, Gemini, Generic MCP, engine, and quick command snippets via copy buttons', async () => {
+    const { fixture, root } = setup([onlineDevice]);
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: writeTextMock },
@@ -419,46 +419,40 @@ describe('ConnectPage (spec mcp-client-onboarding)', () => {
       writable: true,
     });
 
-    await fixture.componentInstance.copySnippet(
-      'Authorization: Bearer <your_api_key>',
-      'api-key-header',
-    );
+    const clickCopyIn = async (selector: string) => {
+      const btn = root.querySelector(`${selector} button`) as HTMLButtonElement;
+      expect(btn).toBeTruthy();
+      btn.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return btn;
+    };
+
+    const apiKeyBtn = await clickCopyIn('[data-testid="api-key-guide"]');
     expect(writeTextMock).toHaveBeenCalledWith('Authorization: Bearer <your_api_key>');
-    expect(fixture.componentInstance.copiedSnippet()).toBe('api-key-header');
+    expect(apiKeyBtn.textContent).toContain('Copied');
 
-    await fixture.componentInstance.copySnippet(
-      fixture.componentInstance.geminiPythonSnippet(),
-      'gemini',
-    );
+    const geminiBtn = await clickCopyIn('[data-testid="gemini-steps"]');
     expect(writeTextMock).toHaveBeenCalledWith(fixture.componentInstance.geminiPythonSnippet());
-    expect(fixture.componentInstance.copiedSnippet()).toBe('gemini');
+    expect(geminiBtn.textContent).toContain('Copied');
 
-    await fixture.componentInstance.copySnippet(
-      fixture.componentInstance.genericMcpSnippet(),
-      'generic-mcp',
-    );
+    const genericMcpBtn = await clickCopyIn('[data-testid="generic-mcp-steps"]');
     expect(writeTextMock).toHaveBeenCalledWith(fixture.componentInstance.genericMcpSnippet());
-    expect(fixture.componentInstance.copiedSnippet()).toBe('generic-mcp');
+    expect(genericMcpBtn.textContent).toContain('Copied');
 
-    // Engine package snippets
-    await fixture.componentInstance.copySnippet(
-      fixture.componentInstance.freecadWinget,
-      'freecad-winget',
-    );
+    const freecadBtn = await clickCopyIn('[data-testid="engine-freecad"]');
     expect(writeTextMock).toHaveBeenCalledWith('winget install FreeCAD.FreeCAD');
-    expect(fixture.componentInstance.copiedSnippet()).toBe('freecad-winget');
+    expect(freecadBtn.textContent).toContain('Copied');
 
-    await fixture.componentInstance.copySnippet(
-      fixture.componentInstance.blenderWinget,
-      'blender-winget',
-    );
+    const blenderBtn = await clickCopyIn('[data-testid="engine-blender"]');
     expect(writeTextMock).toHaveBeenCalledWith('winget install BlenderFoundation.Blender');
-    expect(fixture.componentInstance.copiedSnippet()).toBe('blender-winget');
+    expect(blenderBtn.textContent).toContain('Copied');
 
-    // Quick command snippet
-    await fixture.componentInstance.copySnippet(fixture.componentInstance.quickCmdGui, 'cmd-gui');
+    const quickGuiBtn = await clickCopyIn('[data-testid="quick-cmd-gui"]');
     expect(writeTextMock).toHaveBeenCalledWith('cadengine gui');
-    expect(fixture.componentInstance.copiedSnippet()).toBe('cmd-gui');
+    expect(quickGuiBtn.textContent).toContain('Copied');
+
+    fixture.destroy();
   });
 
   it('renders CAD & 3D Modeling Engines section with official download links and package manager snippets', () => {

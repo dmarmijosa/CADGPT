@@ -1,20 +1,25 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { TranslationService, TranslatePipe } from '../../core/i18n';
+import { ThemeService } from '../../core/theme/theme.service';
+import { ConsentSheet } from './consent-sheet/consent-sheet';
 
 /** App shell: header, persistent left rail nav, `<router-outlet>`, footer. */
 @Component({
   selector: 'app-shell',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, TranslatePipe, ConsentSheet],
   templateUrl: './shell.html',
   styleUrl: './shell.css',
 })
 export class Shell {
   readonly auth = inject(AuthService);
   readonly i18n = inject(TranslationService);
+  readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly currentUrl = signal(this.router.url);
   readonly isHome = computed(() => {
@@ -22,7 +27,6 @@ export class Shell {
     return url === '/' || url === '' || url.startsWith('/?');
   });
 
-  readonly consentAccepted = signal(false);
   readonly isDismissed = signal(false);
   readonly isReviewingConsent = signal(false);
 
@@ -35,10 +39,14 @@ export class Shell {
 
   readonly showConsentSheet = computed(() => this.isConsentRequired() || this.isReviewingConsent());
   readonly isConsentVisible = this.showConsentSheet;
+  readonly consentReviewMode = computed(() => this.isReviewingConsent() && this.auth.hasConsent());
 
   constructor() {
     this.router.events
-      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects);
       });
@@ -60,21 +68,8 @@ export class Shell {
     this.isReviewingConsent.set(false);
   }
 
-  onBackdropClick(): void {
-    if (this.isReviewingConsent()) {
-      this.closeConsentReview();
-    }
-  }
-
-  onConsentCheckChange(event: Event): void {
-    const target = event.target as HTMLInputElement;
-    this.consentAccepted.set(Boolean(target?.checked));
-  }
-
   acceptConsent(): void {
-    if (!this.consentAccepted()) return;
     this.auth.recordConsent();
-    this.consentAccepted.set(false);
     this.isDismissed.set(true);
     this.isReviewingConsent.set(false);
   }

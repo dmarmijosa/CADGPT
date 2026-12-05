@@ -1,0 +1,24 @@
+.detail-nav {
+  margin-bottom: var(--space-4);
+}
+
+.detail-header {
+  align-items: center;
+}
+
+.detail-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+}
+
+.detail-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+
+.detail-pending {
+  border-style: dashed;
+}
