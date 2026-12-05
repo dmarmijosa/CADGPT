@@ -11,7 +11,7 @@ import tempfile
 from typing import Any, Callable
 import urllib.request
 
-VERSION = "0.2.0-alpha.3"
+VERSION = "0.2.0-alpha.4"
 GITHUB_RELEASES_URL = "https://api.github.com/repos/dmarmijosa/CADGPT/releases"
 
 

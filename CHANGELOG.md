@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0-alpha.4] - 2026-12-05
+
+### Added
+- **Dashboard theme & shared UI primitives**: light/dark theme toggle (`ThemeService`), drafting-paper canvas styling, reusable `PageHeader`, `MetricStrip`, `CodeSnippet`, and `ConfirmAction` components, responsive table scroll wrappers, and skeleton loading states.
+- **Strict Zod validation across web & API**: `.strict()` Zod request validation on REST routers, centralized `createErrorHandler`/`formatZodError`, strict project manifest validation, and client-side Zod schemas in `apps/web/src/app/core/api/schemas.ts`.
+
+### Changed
+- **Modular architecture across web, API, and agent**:
+  - `apps/web`: split monolithic `styles.css` into `styles/{tokens,base,components}.css` + scoped component stylesheets, extracted `ConsentSheet`, `AllowedRootsPanel`, `connect-snippets.ts`, and `core/utils/format.ts`, and unified API calls on `ApiClient`.
+  - `apps/api`: decomposed `tools.ts` into `mcp/{schemas,scene,cad-dispatcher,register-tools}.ts`, extracted 5 REST routers (`routes/*.router.ts`), `domain/{errors,paths,schemas}.ts`, `store/schema.ts`, and `guidance/{documents,engine-selector}.ts` with zero `any` types in `apps/api/src`.
+  - `agent`: decomposed `main.py` into `config`, `http_client`, `logging_utils`, `pairing`, `updater`, and `diagnostics`, extracted `gui_assets.py` and `backup.py`, and hardened geometry/normal validation in `freecad_worker.py` and `blender_worker.py`.
+
 ### Fixed
 - **Dashboard session across browser tabs**: a new tab now reuses the Keycloak SSO session through a silent `prompt=none` sign-in (hidden same-origin iframe answered by `/callback` without booting the app), access tokens renew automatically with the refresh token instead of signing out every 5 minutes, and sign-in / sign-out are mirrored across tabs with a `BroadcastChannel` that never carries tokens. Tokens deliberately stay in per-tab `sessionStorage` rather than `localStorage`.
 
