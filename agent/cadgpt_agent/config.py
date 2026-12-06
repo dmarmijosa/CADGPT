@@ -77,7 +77,9 @@ def load_file_credential_strict(root: Path, server: str) -> str | None:
     cred_file = root / "credential.json"
     if not cred_file.exists():
         return None
-    if cred_file.stat().st_mode & 0o077:
+    # Windows does not expose POSIX permission bits (st_mode always reports
+    # 0o666 or 0o444), so the owner-only check only applies on POSIX.
+    if os.name != "nt" and cred_file.stat().st_mode & 0o077:
         raise RuntimeError(
             "Credential file must be readable only by its owner (chmod 600)"
         )
